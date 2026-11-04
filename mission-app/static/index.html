@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#6c63ff" />
+  <!-- iOS PWA対応 -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="MissionApp" />
+  <title>MissionApp</title>
+  <link rel="stylesheet" href="/static/css/style.css" />
+  <link rel="manifest" href="/static/manifest.json" />
+  <link rel="apple-touch-icon" href="/static/icons/icon-192.png" />
+</head>
+<body>
+
+  <!-- ========== ページコンテナ ========== -->
+  <!-- 各画面は #app 内に JS で動的に描画する -->
+  <div id="app"></div>
+
+  <!-- ========== ボトムナビゲーション（ログイン後に表示） ========== -->
+  <nav id="bottom-nav" class="bottom-nav hidden">
+    <button class="nav-btn" data-page="home">
+      <span class="nav-icon">🏠</span>
+      <span class="nav-label">ホーム</span>
+    </button>
+    <button class="nav-btn" data-page="goals">
+      <span class="nav-icon">🎯</span>
+      <span class="nav-label">目標</span>
+    </button>
+    <button class="nav-btn" data-page="history">
+      <span class="nav-icon">📋</span>
+      <span class="nav-label">履歴</span>
+    </button>
+    <button class="nav-btn" data-page="feed">
+      <span class="nav-icon">🌟</span>
+      <span class="nav-label">みんな</span>
+    </button>
+    <button class="nav-btn" data-page="profile">
+      <span class="nav-icon">👤</span>
+      <span class="nav-label">プロフィール</span>
+    </button>
+  </nav>
+
+  <!-- ========== トースト通知 ========== -->
+  <div id="toast" class="toast hidden"></div>
+
+  <!-- JavaScript の読み込み（依存順） -->
+  <script src="/static/js/app.js"></script>
+  <script src="/static/js/auth.js"></script>
+  <script src="/static/js/goals.js"></script>
+  <script src="/static/js/missions.js"></script>
+  <script src="/static/js/history.js"></script>
+  <script src="/static/js/posts.js"></script>
+  <script src="/static/js/follow.js"></script>
+
+</body>
+</html>

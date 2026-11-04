@@ -1,0 +1,200 @@
+/**
+ * auth.js — ログイン・新規登録画面
+ */
+
+// ===== ログイン画面 =====
+function renderLogin() {
+  document.getElementById("app").innerHTML = `
+    <div class="auth-page">
+      <div class="auth-logo">
+        <div class="logo-icon">🎯</div>
+        <h1>MissionApp</h1>
+        <p>毎日一つの小さな「できた」を作ろう</p>
+      </div>
+
+      <div class="card">
+        <div class="form-group">
+          <label for="login-email">メールアドレス</label>
+          <input type="email" id="login-email" placeholder="example@mail.com" />
+        </div>
+        <div class="form-group">
+          <label for="login-password">パスワード</label>
+          <input type="password" id="login-password" placeholder="6文字以上" />
+        </div>
+        <div id="login-error" class="error-msg"></div>
+        <button class="btn btn-primary mt-8" id="login-btn">ログイン</button>
+      </div>
+
+      <p class="auth-switch">
+        アカウントをお持ちでない方は
+        <a id="go-register">新規登録</a>
+      </p>
+    </div>
+  `;
+
+  document.getElementById("login-btn").addEventListener("click", handleLogin);
+  document.getElementById("go-register").addEventListener("click", () => navigate("register"));
+
+  // Enter キーでもログインできるようにする
+  ["login-email", "login-password"].forEach((id) => {
+    document.getElementById(id).addEventListener("keydown", (e) => {
+      if (e.key === "Enter") handleLogin();
+    });
+  });
+}
+
+async function handleLogin() {
+  const email    = document.getElementById("login-email").value.trim();
+  const password = document.getElementById("login-password").value.trim();
+  const errorEl  = document.getElementById("login-error");
+  const btn      = document.getElementById("login-btn");
+
+  errorEl.textContent = "";
+  if (!email || !password) {
+    errorEl.textContent = "メールアドレスとパスワードを入力してください。";
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = "ログイン中...";
+
+  const { ok, data } = await api("/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ email, password }),
+  });
+
+  if (ok) {
+    App.currentUser = { user_id: data.user_id, username: data.username };
+    showNav(true);
+    showToast("ログインしました！", "success");
+    navigate("home");
+  } else {
+    errorEl.textContent = data.error || "ログインに失敗しました。";
+    btn.disabled = false;
+    btn.textContent = "ログイン";
+  }
+}
+
+// ===== 新規登録画面 =====
+function renderRegister() {
+  document.getElementById("app").innerHTML = `
+    <div class="auth-page">
+      <div class="auth-logo">
+        <div class="logo-icon">🎯</div>
+        <h1>新規登録</h1>
+        <p>アカウントを作成してはじめよう</p>
+      </div>
+
+      <div class="card">
+        <div class="form-group">
+          <label for="reg-username">ユーザー名</label>
+          <input type="text" id="reg-username" placeholder="表示名" />
+        </div>
+        <div class="form-group">
+          <label for="reg-email">メールアドレス</label>
+          <input type="email" id="reg-email" placeholder="example@mail.com" />
+        </div>
+        <div class="form-group">
+          <label for="reg-password">パスワード（6文字以上）</label>
+          <input type="password" id="reg-password" placeholder="6文字以上" />
+        </div>
+        <div id="reg-error" class="error-msg"></div>
+        <button class="btn btn-primary mt-8" id="reg-btn">登録する</button>
+      </div>
+
+      <p class="auth-switch">
+        すでにアカウントをお持ちの方は
+        <a id="go-login">ログイン</a>
+      </p>
+    </div>
+  `;
+
+  document.getElementById("reg-btn").addEventListener("click", handleRegister);
+  document.getElementById("go-login").addEventListener("click", () => navigate("login"));
+}
+
+async function handleRegister() {
+  const username = document.getElementById("reg-username").value.trim();
+  const email    = document.getElementById("reg-email").value.trim();
+  const password = document.getElementById("reg-password").value.trim();
+  const errorEl  = document.getElementById("reg-error");
+  const btn      = document.getElementById("reg-btn");
+
+  errorEl.textContent = "";
+  if (!username || !email || !password) {
+    errorEl.textContent = "全ての項目を入力してください。";
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = "登録中...";
+
+  const { ok, data } = await api("/auth/register", {
+    method: "POST",
+    body: JSON.stringify({ username, email, password }),
+  });
+
+  if (ok) {
+    App.currentUser = { user_id: data.user_id, username: data.username };
+    showNav(true);
+    showToast("登録が完了しました！", "success");
+    navigate("home");
+  } else {
+    errorEl.textContent = data.error || "登録に失敗しました。";
+    btn.disabled = false;
+    btn.textContent = "登録する";
+  }
+}
+
+// ===== プロフィール画面（ログアウトボタン含む） =====
+function renderProfile() {
+  const user = App.currentUser;
+  document.getElementById("app").innerHTML = `
+    <div class="page">
+      <div class="page-header">
+        <span class="page-title">👤 プロフィール</span>
+      </div>
+
+      <div class="card text-center" style="margin-bottom:16px;">
+        <div style="font-size:3rem; margin-bottom:8px;">👤</div>
+        <div style="font-size:1.2rem; font-weight:700;">${escapeHtml(user.username)}</div>
+      </div>
+
+      <div class="profile-stats" id="profile-stats">
+        <div class="stat-card">
+          <div class="stat-value" id="stat-total">—</div>
+          <div class="stat-label">総達成数</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="stat-streak">—</div>
+          <div class="stat-label">🔥 連続達成日数</div>
+        </div>
+      </div>
+
+      <button class="btn btn-outline" id="follow-manage-btn">👥 フォロー管理</button>
+      <button class="btn btn-outline mt-16" id="logout-btn">ログアウト</button>
+    </div>
+  `;
+
+  document.getElementById("follow-manage-btn").addEventListener("click", () => navigate("follow"));
+  document.getElementById("logout-btn").addEventListener("click", handleLogout);
+  loadProfileStats();
+}
+
+async function loadProfileStats() {
+  const { ok, data } = await api("/missions/history");
+  if (!ok) return;
+  document.getElementById("stat-total").textContent  = data.missions.length;
+  document.getElementById("stat-streak").textContent = data.streak;
+}
+
+async function handleLogout() {
+  await api("/auth/logout", { method: "POST" });
+  App.currentUser = null;
+  showNav(false);
+  showToast("ログアウトしました。");
+  navigate("login");
+}
+
+// ===== ユーティリティ =====
+// escapeHtml() は app.js で定義済み

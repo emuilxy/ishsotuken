@@ -1,0 +1,51 @@
+import os
+from flask import Flask, send_from_directory
+from dotenv import load_dotenv
+from database import init_db
+from routes.auth import auth_bp
+from routes.goals import goals_bp
+from routes.missions import missions_bp
+from routes.posts import posts_bp
+from routes.follows import follows_bp
+
+load_dotenv()  # .env ファイルを読み込む
+
+
+def create_app():
+    """Flaskアプリを生成して返すファクトリ関数。"""
+    app = Flask(__name__, static_folder="static", static_url_path="/static")
+
+    # セッション暗号化キー（.env の SECRET_KEY を使う。未設定時は開発用の仮キー）
+    app.secret_key = os.getenv("SECRET_KEY", "dev-secret-key-please-change")
+
+    # アップロードファイルの最大サイズ: 8MB
+    app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024
+
+    # Blueprint を登録する
+    app.register_blueprint(auth_bp)
+    app.register_blueprint(goals_bp)
+    app.register_blueprint(missions_bp)
+    app.register_blueprint(posts_bp)
+    app.register_blueprint(follows_bp)
+
+    # データベースのテーブルを初期化する（存在しなければ作成）
+    with app.app_context():
+        init_db()
+
+    # ルート URL でフロントエンドの index.html を返す
+    @app.route("/")
+    def index():
+        return send_from_directory(app.static_folder, "index.html")
+
+    # PWA の Service Worker はルート直下で配信する必要がある
+    @app.route("/sw.js")
+    def service_worker():
+        return send_from_directory(app.static_folder, "sw.js")
+
+    return app
+
+
+# このファイルを直接実行したとき（python app.py）にサーバーを起動する
+if __name__ == "__main__":
+    application = create_app()
+    application.run(debug=True, host="0.0.0.0", port=5000)

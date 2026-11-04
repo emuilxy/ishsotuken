@@ -1,0 +1,132 @@
+from database import get_db
+from datetime import date
+
+
+def create_mission(goal_id, user_id, content, target_date=None):
+    """ミッションを保存する。日付省略時は今日の日付を使う。"""
+    if target_date is None:
+        target_date = date.today().isoformat()
+    conn = get_db()
+    cursor = conn.execute(
+        "INSERT INTO missions (goal_id, user_id, content, date) VALUES (?, ?, ?, ?)",
+        (goal_id, user_id, content, target_date),
+    )
+    conn.commit()
+    mission_id = cursor.lastrowid
+    conn.close()
+    return mission_id
+
+
+def get_today_missions(user_id):
+    """今日のミッションを全目標分まとめて取得する。"""
+    today = date.today().isoformat()
+    conn = get_db()
+    missions = conn.execute(
+        """
+        SELECT m.*, g.title AS goal_title
+        FROM missions m
+        JOIN goals g ON m.goal_id = g.id
+        WHERE m.user_id = ? AND m.date = ?
+        ORDER BY m.id ASC
+        """,
+        (user_id, today),
+    ).fetchall()
+    conn.close()
+    return missions
+
+
+def get_mission_by_id(mission_id, user_id):
+    """IDでミッションを取得する。自分のミッションかどうかもチェックする。"""
+    conn = get_db()
+    mission = conn.execute(
+        "SELECT * FROM missions WHERE id = ? AND user_id = ?",
+        (mission_id, user_id),
+    ).fetchone()
+    conn.close()
+    return mission
+
+
+def complete_mission(mission_id, user_id):
+    """ミッションを達成済みにする。"""
+    conn = get_db()
+    conn.execute(
+        """
+        UPDATE missions
+        SET is_completed = 1, completed_at = datetime('now', 'localtime')
+        WHERE id = ? AND user_id = ?
+        """,
+        (mission_id, user_id),
+    )
+    conn.commit()
+    conn.close()
+
+
+def get_completed_missions(user_id):
+    """達成済みミッションを新しい順で取得する（履歴画面用）。"""
+    conn = get_db()
+    missions = conn.execute(
+        """
+        SELECT m.*, g.title AS goal_title
+        FROM missions m
+        JOIN goals g ON m.goal_id = g.id
+        WHERE m.user_id = ? AND m.is_completed = 1
+        ORDER BY m.completed_at DESC
+        """,
+        (user_id,),
+    ).fetchall()
+    conn.close()
+    return missions
+
+
+def mission_exists_today(goal_id, user_id):
+    """今日の日付でそのgoalのミッションがすでに存在するか確認する。"""
+    today = date.today().isoformat()
+    conn = get_db()
+    row = conn.execute(
+        "SELECT id FROM missions WHERE goal_id = ? AND user_id = ? AND date = ?",
+        (goal_id, user_id, today),
+    ).fetchone()
+    conn.close()
+    return row is not None
+
+
+def get_streak(user_id):
+    """連続達成日数（streak）を計算して返す。
+
+    今日または昨日から遡って、1日も途切れずに1件以上達成している日数を数える。
+    """
+    from datetime import timedelta
+    conn = get_db()
+
+    # 達成済みミッションの日付一覧を降順で取得
+    rows = conn.execute(
+        """
+        SELECT DISTINCT date(completed_at) AS day
+        FROM missions
+        WHERE user_id = ? AND is_completed = 1
+        ORDER BY day DESC
+        """,
+        (user_id,),
+    ).fetchall()
+    conn.close()
+
+    if not rows:
+        return 0
+
+    achieved_days = {row["day"] for row in rows}
+    today     = date.today()
+    yesterday = today - timedelta(days=1)
+
+    # 今日か昨日に達成がなければ streak は 0
+    start = today if today.isoformat() in achieved_days else (
+            yesterday if yesterday.isoformat() in achieved_days else None)
+    if start is None:
+        return 0
+
+    streak = 0
+    current = start
+    while current.isoformat() in achieved_days:
+        streak  += 1
+        current -= timedelta(days=1)
+
+    return streak

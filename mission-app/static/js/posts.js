@@ -1,0 +1,209 @@
+/**
+ * posts.js — 共有フィード画面・投稿作成
+ */
+
+// 現在のフィードフィルター状態（"all" or "following"）
+let feedFilter = "all";
+
+// ===== フィード画面 =====
+function renderFeed() {
+  document.getElementById("app").innerHTML = `
+    <div class="page">
+      <div class="page-header">
+        <span class="page-title">🌟 みんなの達成</span>
+      </div>
+
+      <!-- フィルタータブ -->
+      <div class="feed-tabs">
+        <button class="feed-tab ${feedFilter === "all" ? "active" : ""}" data-filter="all">
+          全員
+        </button>
+        <button class="feed-tab ${feedFilter === "following" ? "active" : ""}" data-filter="following">
+          フォロー中
+        </button>
+      </div>
+
+      <div id="feed-list"><div class="spinner"></div></div>
+    </div>
+  `;
+
+  // タブのイベント設定
+  document.querySelectorAll(".feed-tab").forEach((tab) => {
+    tab.addEventListener("click", () => {
+      feedFilter = tab.dataset.filter;
+      document.querySelectorAll(".feed-tab").forEach((t) =>
+        t.classList.toggle("active", t.dataset.filter === feedFilter)
+      );
+      document.getElementById("feed-list").innerHTML = `<div class="spinner"></div>`;
+      loadFeed();
+    });
+  });
+
+  loadFeed();
+}
+
+async function loadFeed() {
+  const listEl = document.getElementById("feed-list");
+  const url    = feedFilter === "following" ? "/posts?filter=following" : "/posts";
+  const { ok, data } = await api(url);
+
+  if (!ok) {
+    listEl.innerHTML = `<p class="error-msg">フィードの取得に失敗しました。</p>`;
+    return;
+  }
+
+  if (data.length === 0) {
+    const msg = feedFilter === "following"
+      ? "フォロー中のユーザーの投稿がありません。<br>「フォロー管理」からユーザーを追加しよう！"
+      : "まだ投稿がありません。<br>ミッションを達成して共有しよう！";
+    listEl.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-icon">🌟</div>
+        <p>${msg}</p>
+      </div>`;
+    return;
+  }
+
+  listEl.innerHTML = data.map((p) => renderPostCard(p)).join("");
+
+  listEl.querySelectorAll(".reaction-btn").forEach((btn) => {
+    btn.addEventListener("click", () => handleReact(Number(btn.dataset.id)));
+  });
+}
+
+function renderPostCard(p) {
+  const imageHtml = p.image_path
+    ? `<img class="post-image" src="/static/${escapeHtml(p.image_path)}" alt="投稿画像" />`
+    : "";
+
+  const reactedClass = p.reacted_by_me ? "reacted" : "";
+
+  return `
+    <div class="card post-card" id="post-${p.id}">
+      <div class="post-meta">
+        <strong>${escapeHtml(p.username)}</strong>
+        が「${escapeHtml(p.goal_title)}」のミッションを達成！
+        <span style="float:right;">${formatDate(p.created_at)}</span>
+      </div>
+      <div class="mission-content" style="background:#f9f9f9; padding:10px; border-radius:8px;">
+        ✅ ${escapeHtml(p.mission_content)}
+      </div>
+      ${imageHtml}
+      ${p.comment ? `<div style="margin-top:8px; font-size:0.95rem;">${escapeHtml(p.comment)}</div>` : ""}
+      <div style="margin-top:10px;">
+        <button class="reaction-btn ${reactedClass}" data-id="${p.id}">
+          ❤️ <span class="reaction-count">${p.reaction_count}</span>
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+async function handleReact(postId) {
+  const { ok, data } = await api(`/posts/${postId}/react`, { method: "POST" });
+  if (!ok) return;
+
+  // ボタンの見た目と件数をその場で更新する
+  const btn = document.querySelector(`.reaction-btn[data-id="${postId}"]`);
+  if (btn) {
+    btn.classList.toggle("reacted", data.reacted);
+    btn.querySelector(".reaction-count").textContent = data.count;
+  }
+}
+
+// ===== 投稿作成フォーム =====
+/**
+ * 投稿作成フォームを #app に表示する。
+ * ホーム画面の「共有する」ボタンから呼ばれる。
+ * @param {number} missionId
+ * @param {string} missionContent
+ */
+function renderPostForm(missionId, missionContent) {
+  document.getElementById("app").innerHTML = `
+    <div class="page">
+      <div class="page-header">
+        <button class="btn btn-outline" id="back-btn" style="width:auto; padding:6px 14px;">← 戻る</button>
+        <span class="page-title">📤 達成を共有</span>
+      </div>
+
+      <div class="card" style="background:#f9f9f9;">
+        <div class="card-sub">達成したミッション</div>
+        <div class="mission-content" style="margin-top:4px;">✅ ${escapeHtml(missionContent)}</div>
+      </div>
+
+      <div class="card">
+        <div class="form-group">
+          <label for="post-comment">コメント（任意）</label>
+          <textarea id="post-comment" placeholder="感想やひとことを書こう..." maxlength="200"></textarea>
+        </div>
+        <div class="form-group">
+          <label for="post-image">画像（任意）</label>
+          <input type="file" id="post-image" accept="image/*" />
+          <div id="image-preview" style="margin-top:8px;"></div>
+        </div>
+        <div id="post-error" class="error-msg"></div>
+        <button class="btn btn-primary" id="post-btn">投稿する 🌟</button>
+      </div>
+    </div>
+  `;
+
+  document.getElementById("back-btn").addEventListener("click", () => navigate("home"));
+  document.getElementById("post-btn").addEventListener("click", () => handleCreatePost(missionId));
+
+  // 画像選択時にプレビューを表示する
+  document.getElementById("post-image").addEventListener("change", (e) => {
+    const file    = e.target.files[0];
+    const preview = document.getElementById("image-preview");
+    if (!file) { preview.innerHTML = ""; return; }
+    const reader  = new FileReader();
+    reader.onload = (ev) => {
+      preview.innerHTML = `<img src="${ev.target.result}" alt="プレビュー"
+        style="width:100%; max-height:200px; object-fit:cover; border-radius:8px;" />`;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+async function handleCreatePost(missionId) {
+  const comment  = document.getElementById("post-comment").value.trim();
+  const imageEl  = document.getElementById("post-image");
+  const errorEl  = document.getElementById("post-error");
+  const btn      = document.getElementById("post-btn");
+
+  errorEl.textContent = "";
+  btn.disabled = true;
+  btn.textContent = "投稿中...";
+
+  const formData = new FormData();
+  formData.append("mission_id", missionId);
+  formData.append("comment", comment);
+  if (imageEl.files[0]) {
+    formData.append("image", imageEl.files[0]);
+  }
+
+  const { ok, data } = await api("/posts", {
+    method: "POST",
+    body: formData,
+  });
+
+  if (ok) {
+    showToast("投稿しました！🌟", "success");
+    navigate("feed");
+  } else {
+    errorEl.textContent = data.error || "投稿に失敗しました。";
+    btn.disabled = false;
+    btn.textContent = "投稿する 🌟";
+  }
+}
+
+// ===== ユーティリティ =====
+/**
+ * ISO日時文字列を "M月D日 HH:MM" 形式に変換する。
+ * @param {string} dateStr
+ * @returns {string}
+ */
+function formatDate(dateStr) {
+  if (!dateStr) return "";
+  const d = new Date(dateStr);
+  return `${d.getMonth() + 1}月${d.getDate()}日 ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
+}
