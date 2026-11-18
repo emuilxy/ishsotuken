@@ -1,7 +1,7 @@
 {
-  "name": "MissionApp",
-  "short_name": "ミッション",
-  "description": "毎日一つの小さな「できた」を作るアプリ",
+  "name": "Steply",
+  "short_name": "Steply",
+  "description": "小さな一歩で毎日一つの「できた」を作る習慣化サポートアプリ",
   "start_url": "/",
   "display": "standalone",
   "orientation": "portrait",

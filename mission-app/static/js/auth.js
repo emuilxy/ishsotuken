@@ -8,7 +8,7 @@ function renderLogin() {
     <div class="auth-page">
       <div class="auth-logo">
         <div class="logo-icon">🎯</div>
-        <h1>MissionApp</h1>
+        <h1>Steply</h1>
         <p>毎日一つの小さな「できた」を作ろう</p>
       </div>
 
