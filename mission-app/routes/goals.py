@@ -1,17 +1,10 @@
 from flask import Blueprint, request, jsonify, session
+from routes import login_required
 from models.goal import create_goal, get_goals_by_user, get_goal_by_id, delete_goal
 from models.mission import mission_exists_today, create_mission
 from ai_service import generate_mission
 
 goals_bp = Blueprint("goals", __name__, url_prefix="/goals")
-
-
-def login_required():
-    """ログイン確認ヘルパー。未ログインなら401レスポンスを返す。"""
-    user_id = session.get("user_id")
-    if not user_id:
-        return None, (jsonify({"error": "ログインが必要です。"}), 401)
-    return user_id, None
 
 
 @goals_bp.route("", methods=["GET"])
@@ -36,7 +29,7 @@ def add_goal():
     if err:
         return err
 
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
     title       = (data.get("title")       or "").strip()
     description = (data.get("description") or "").strip()
 

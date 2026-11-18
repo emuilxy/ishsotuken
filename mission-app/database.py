@@ -96,6 +96,14 @@ def init_db():
         )
     """)
 
+    # パフォーマンス改善用インデックス
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_missions_user_date ON missions(user_id, date)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_missions_completed ON missions(user_id, is_completed)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_goals_user ON goals(user_id)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_posts_user ON posts(user_id)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_reactions_post ON reactions(post_id)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_follows_follower ON follows(follower_id)")
+
     conn.commit()
     conn.close()
     print("データベースの初期化が完了しました。")

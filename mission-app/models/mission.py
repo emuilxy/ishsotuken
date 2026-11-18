@@ -47,18 +47,33 @@ def get_mission_by_id(mission_id, user_id):
 
 
 def complete_mission(mission_id, user_id):
-    """ミッションを達成済みにする。"""
+    """ミッションを達成済みにする。未達成の場合のみアトミックに更新する。"""
     conn = get_db()
-    conn.execute(
+    cursor = conn.execute(
         """
         UPDATE missions
         SET is_completed = 1, completed_at = datetime('now', 'localtime')
-        WHERE id = ? AND user_id = ?
+        WHERE id = ? AND user_id = ? AND is_completed = 0
         """,
         (mission_id, user_id),
     )
     conn.commit()
+    updated = cursor.rowcount > 0
     conn.close()
+    return updated
+
+
+def delete_mission(mission_id, user_id):
+    """ミッションを削除する。自分のミッションのみ削除可能。"""
+    conn = get_db()
+    cursor = conn.execute(
+        "DELETE FROM missions WHERE id = ? AND user_id = ?",
+        (mission_id, user_id),
+    )
+    conn.commit()
+    deleted = cursor.rowcount > 0
+    conn.close()
+    return deleted
 
 
 def get_completed_missions(user_id):

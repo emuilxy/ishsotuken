@@ -14,8 +14,10 @@ def create_post(user_id, mission_id, comment="", image_path=None):
     return post_id
 
 
-def get_all_posts():
-    """全ユーザーの投稿を新しい順で取得する（フィード画面用）。"""
+def get_all_posts(current_user_id=None):
+    """全ユーザーの投稿を新しい順で取得する（フィード画面用）。
+    current_user_id を渡すと reacted_by_me も 1 クエリで取得する。
+    """
     conn = get_db()
     posts = conn.execute(
         """
@@ -24,13 +26,15 @@ def get_all_posts():
             u.username,
             m.content   AS mission_content,
             g.title     AS goal_title,
-            (SELECT COUNT(*) FROM reactions r WHERE r.post_id = p.id) AS reaction_count
+            (SELECT COUNT(*) FROM reactions r WHERE r.post_id = p.id) AS reaction_count,
+            EXISTS(SELECT 1 FROM reactions r WHERE r.post_id = p.id AND r.user_id = ?) AS reacted_by_me
         FROM posts p
         JOIN users    u ON p.user_id    = u.id
         JOIN missions m ON p.mission_id = m.id
         JOIN goals    g ON m.goal_id    = g.id
         ORDER BY p.created_at DESC
         """,
+        (current_user_id,),
     ).fetchall()
     conn.close()
     return posts
@@ -60,35 +64,31 @@ def get_post_by_id(post_id):
 
 
 def toggle_reaction(post_id, user_id):
-    """リアクションをトグルする。すでにあれば削除、なければ追加。"""
+    """リアクションをトグルする。すでにあれば削除、なければ追加（アトミック操作）。"""
     conn = get_db()
-    existing = conn.execute(
-        "SELECT id FROM reactions WHERE post_id = ? AND user_id = ?",
-        (post_id, user_id),
-    ).fetchone()
-
-    if existing:
-        conn.execute(
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
             "DELETE FROM reactions WHERE post_id = ? AND user_id = ?",
             (post_id, user_id),
         )
-        reacted = False
-    else:
-        conn.execute(
-            "INSERT INTO reactions (post_id, user_id) VALUES (?, ?)",
-            (post_id, user_id),
+        if cursor.rowcount > 0:
+            reacted = False
+        else:
+            cursor.execute(
+                "INSERT INTO reactions (post_id, user_id) VALUES (?, ?)",
+                (post_id, user_id),
+            )
+            reacted = True
+
+        cursor.execute(
+            "SELECT COUNT(*) FROM reactions WHERE post_id = ?", (post_id,)
         )
-        reacted = True
-
-    conn.commit()
-
-    # 最新のリアクション数を返す
-    count = conn.execute(
-        "SELECT COUNT(*) FROM reactions WHERE post_id = ?", (post_id,)
-    ).fetchone()[0]
-    conn.close()
-
-    return {"reacted": reacted, "count": count}
+        count = cursor.fetchone()[0]
+        conn.commit()
+        return {"reacted": reacted, "count": count}
+    finally:
+        conn.close()
 
 
 def has_reacted(post_id, user_id):
@@ -116,7 +116,8 @@ def get_posts_by_following(user_id, following_ids):
             u.username,
             m.content   AS mission_content,
             g.title     AS goal_title,
-            (SELECT COUNT(*) FROM reactions r WHERE r.post_id = p.id) AS reaction_count
+            (SELECT COUNT(*) FROM reactions r WHERE r.post_id = p.id) AS reaction_count,
+            EXISTS(SELECT 1 FROM reactions r WHERE r.post_id = p.id AND r.user_id = ?) AS reacted_by_me
         FROM posts p
         JOIN users    u ON p.user_id    = u.id
         JOIN missions m ON p.mission_id = m.id
@@ -124,7 +125,7 @@ def get_posts_by_following(user_id, following_ids):
         WHERE p.user_id IN ({placeholders})
         ORDER BY p.created_at DESC
         """,
-        ids,
+        [user_id] + ids,
     ).fetchall()
     conn.close()
     return posts

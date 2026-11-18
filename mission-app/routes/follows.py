@@ -1,4 +1,5 @@
 from flask import Blueprint, request, jsonify, session
+from routes import login_required
 from models.follow import (
     follow_user,
     unfollow_user,
@@ -8,14 +9,6 @@ from models.follow import (
 )
 
 follows_bp = Blueprint("follows", __name__, url_prefix="/follows")
-
-
-def login_required():
-    """ログイン確認ヘルパー。未ログインなら401レスポンスを返す。"""
-    user_id = session.get("user_id")
-    if not user_id:
-        return None, (jsonify({"error": "ログインが必要です。"}), 401)
-    return user_id, None
 
 
 @follows_bp.route("/search", methods=["GET"])
@@ -38,7 +31,7 @@ def search():
         result.append({
             "id":           u["id"],
             "username":     u["username"],
-            "is_following": is_following(user_id, u["id"]),
+            "is_following": bool(u["is_following"]),
         })
 
     return jsonify(result), 200

@@ -2,6 +2,8 @@ import os
 import uuid
 from flask import Blueprint, request, jsonify, session, current_app
 from werkzeug.utils import secure_filename
+from PIL import Image
+from routes import login_required
 from models.post import create_post, get_all_posts, get_post_by_id, toggle_reaction, has_reacted, get_posts_by_following
 from models.mission import get_mission_by_id
 from models.follow import get_following_ids
@@ -12,17 +14,21 @@ posts_bp = Blueprint("posts", __name__, url_prefix="/posts")
 ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "gif", "webp"}
 
 
-def login_required():
-    """ログイン確認ヘルパー。未ログインなら401レスポンスを返す。"""
-    user_id = session.get("user_id")
-    if not user_id:
-        return None, (jsonify({"error": "ログインが必要です。"}), 401)
-    return user_id, None
-
-
 def allowed_file(filename):
     """ファイルの拡張子が許可リストに含まれるか確認する。"""
     return "." in filename and filename.rsplit(".", 1)[1].lower() in ALLOWED_EXTENSIONS
+
+
+def is_valid_image(file_storage):
+    """ファイルが正当な画像フォーマットかPillowで検証する。"""
+    try:
+        img = Image.open(file_storage.stream)
+        img.verify()
+        file_storage.stream.seek(0)
+        return True
+    except Exception:
+        file_storage.stream.seek(0)
+        return False
 
 
 @posts_bp.route("", methods=["GET"])
@@ -42,12 +48,12 @@ def list_posts():
         following_ids = get_following_ids(user_id)
         posts = get_posts_by_following(user_id, following_ids)
     else:
-        posts = get_all_posts()
+        posts = get_all_posts(user_id)
 
     result = []
     for p in posts:
         post_dict = dict(p)
-        post_dict["reacted_by_me"] = has_reacted(p["id"], user_id)
+        post_dict["reacted_by_me"] = bool(p["reacted_by_me"])
         result.append(post_dict)
 
     return jsonify(result), 200
@@ -82,9 +88,12 @@ def create():
     image_path = None
     if "image" in request.files:
         file = request.files["image"]
-        if file and file.filename and allowed_file(file.filename):
+        if file and file.filename:
+            if not allowed_file(file.filename) or not is_valid_image(file):
+                return jsonify({"error": "不正な画像ファイルです。有効な画像（png, jpg, gif, webp）を指定してください。"}), 400
+
             # 拡張子を取り出してUUIDでユニークなファイル名を生成する
-            # （日本語ファイル名・重複ファイル名の問題を回避）
+            # （日本語ファイル名・重複ファイル名・パストラバーサルを回避）
             ext        = file.filename.rsplit(".", 1)[1].lower()
             filename   = f"{uuid.uuid4().hex}.{ext}"
             upload_dir = os.path.join(current_app.root_path, "static", "uploads")

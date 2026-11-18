@@ -10,9 +10,9 @@ def register():
     リクエストボディ（JSON）:
         username: 表示名
         email:    メールアドレス
-        password: パスワード（6文字以上）
+        password: パスワード（6〜128文字）
     """
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
 
     # 入力チェック
     username = (data.get("username") or "").strip()
@@ -24,6 +24,9 @@ def register():
 
     if len(password) < 6:
         return jsonify({"error": "パスワードは6文字以上にしてください。"}), 400
+
+    if len(password) > 128:
+        return jsonify({"error": "パスワードは128文字以下にしてください。"}), 400
 
     # すでに同じメールアドレスが登録されていないか確認
     if get_user_by_email(email):
@@ -47,7 +50,7 @@ def login():
         email:    メールアドレス
         password: パスワード
     """
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
 
     email    = (data.get("email")    or "").strip()
     password = (data.get("password") or "").strip()

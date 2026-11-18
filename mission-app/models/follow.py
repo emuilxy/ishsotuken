@@ -1,3 +1,4 @@
+import sqlite3
 from database import get_db
 
 
@@ -11,7 +12,7 @@ def follow_user(follower_id, following_id):
         )
         conn.commit()
         return True
-    except Exception:
+    except sqlite3.IntegrityError:
         # UNIQUE制約違反（すでにフォロー済み）
         return False
     finally:
@@ -69,17 +70,25 @@ def get_following_list(user_id):
 
 
 def search_users(query, current_user_id):
-    """ユーザー名でユーザーを検索する。自分自身は除外する。"""
+    """ユーザー名でユーザーを検索する。自分自身は除外する。
+    is_following の判定も 1 クエリで行う。
+    """
     conn = get_db()
     rows = conn.execute(
         """
-        SELECT id, username
-        FROM users
-        WHERE username LIKE ? AND id != ?
-        ORDER BY username
+        SELECT
+            u.id,
+            u.username,
+            EXISTS(
+                SELECT 1 FROM follows f
+                WHERE f.follower_id = ? AND f.following_id = u.id
+            ) AS is_following
+        FROM users u
+        WHERE u.username LIKE ? AND u.id != ?
+        ORDER BY u.username
         LIMIT 20
         """,
-        (f"%{query}%", current_user_id),
+        (current_user_id, f"%{query}%", current_user_id),
     ).fetchall()
     conn.close()
     return rows

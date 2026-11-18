@@ -18,6 +18,11 @@ def create_app():
     # セッション暗号化キー（.env の SECRET_KEY を使う。未設定時は開発用の仮キー）
     app.secret_key = os.getenv("SECRET_KEY", "dev-secret-key-please-change")
 
+    # Cookie セキュリティ設定
+    app.config["SESSION_COOKIE_HTTPONLY"] = True
+    app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+    app.config["SESSION_COOKIE_SECURE"] = os.getenv("FLASK_ENV") == "production"
+
     # アップロードファイルの最大サイズ: 8MB
     app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024
 
@@ -48,4 +53,7 @@ def create_app():
 # このファイルを直接実行したとき（python app.py）にサーバーを起動する
 if __name__ == "__main__":
     application = create_app()
-    application.run(debug=True, host="0.0.0.0", port=5000)
+    debug_mode = os.getenv("FLASK_DEBUG", "0") in ("1", "true", "True")
+    bind_host = os.getenv("FLASK_HOST", "127.0.0.1")
+    bind_port = int(os.getenv("PORT", 5000))
+    application.run(debug=debug_mode, host=bind_host, port=bind_port)

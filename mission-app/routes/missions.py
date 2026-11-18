@@ -1,36 +1,48 @@
 from flask import Blueprint, jsonify, session
+from routes import login_required
 from models.mission import (
     get_today_missions,
     get_mission_by_id,
     complete_mission,
+    delete_mission,
     get_completed_missions,
     get_streak,
     mission_exists_today,
     create_mission,
 )
-from models.goal import get_goal_by_id
+from models.goal import get_goal_by_id, get_goals_by_user
 from ai_service import generate_mission
 
 missions_bp = Blueprint("missions", __name__, url_prefix="/missions")
 
 
-def login_required():
-    """ログイン確認ヘルパー。未ログインなら401レスポンスを返す。"""
-    user_id = session.get("user_id")
-    if not user_id:
-        return None, (jsonify({"error": "ログインが必要です。"}), 401)
-    return user_id, None
-
-
 @missions_bp.route("/today", methods=["GET"])
 def today():
-    """今日の全ミッションを返す（ホーム画面用）。"""
+    """今日の全ミッションを返す（ホーム画面用）。
+    登録されている目標のうち、今日分のミッションがまだないものがあれば自動生成する。
+    """
     user_id, err = login_required()
     if err:
         return err
 
-    missions = get_today_missions(user_id)
-    return jsonify([dict(m) for m in missions]), 200
+    # 今日のミッションを取得
+    today_missions = get_today_missions(user_id)
+    existing_goal_ids = {m["goal_id"] for m in today_missions}
+
+    # ユーザーの全目標を取得し、今日分が未生成の目標があれば自動生成
+    user_goals = get_goals_by_user(user_id)
+    new_generated = False
+    for goal in user_goals:
+        if goal["id"] not in existing_goal_ids:
+            content = generate_mission(goal["title"], goal["description"] or "")
+            create_mission(goal["id"], user_id, content)
+            new_generated = True
+
+    # 新規生成があった場合は最新の一覧を再取得
+    if new_generated:
+        today_missions = get_today_missions(user_id)
+
+    return jsonify([dict(m) for m in today_missions]), 200
 
 
 @missions_bp.route("/<int:mission_id>/complete", methods=["POST"])
@@ -47,7 +59,9 @@ def complete(mission_id):
     if mission["is_completed"]:
         return jsonify({"error": "すでに達成済みです。"}), 409
 
-    complete_mission(mission_id, user_id)
+    success = complete_mission(mission_id, user_id)
+    if not success:
+        return jsonify({"error": "すでに達成済みか、更新に失敗しました。"}), 409
 
     # 達成後のstreakも一緒に返す
     streak = get_streak(user_id)
@@ -89,11 +103,7 @@ def regenerate(goal_id):
 
     # 既存の未達成ミッションを削除して新しく生成する
     if existing:
-        from database import get_db
-        conn = get_db()
-        conn.execute("DELETE FROM missions WHERE id = ?", (existing["id"],))
-        conn.commit()
-        conn.close()
+        delete_mission(existing["id"], user_id)
 
     content    = generate_mission(goal["title"], goal["description"] or "")
     mission_id = create_mission(goal_id, user_id, content)

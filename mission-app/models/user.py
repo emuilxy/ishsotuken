@@ -1,3 +1,4 @@
+import sqlite3
 from database import get_db
 from werkzeug.security import generate_password_hash, check_password_hash
 
@@ -13,7 +14,7 @@ def create_user(username, email, password):
         )
         conn.commit()
         return cursor.lastrowid
-    except Exception:
+    except sqlite3.IntegrityError:
         # メールアドレス重複など
         return None
     finally:

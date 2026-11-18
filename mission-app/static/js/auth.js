@@ -58,18 +58,23 @@ async function handleLogin() {
   btn.disabled = true;
   btn.textContent = "ログイン中...";
 
-  const { ok, data } = await api("/auth/login", {
-    method: "POST",
-    body: JSON.stringify({ email, password }),
-  });
+  try {
+    const { ok, data } = await api("/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ email, password }),
+    });
 
-  if (ok) {
-    App.currentUser = { user_id: data.user_id, username: data.username };
-    showNav(true);
-    showToast("ログインしました！", "success");
-    navigate("home");
-  } else {
-    errorEl.textContent = data.error || "ログインに失敗しました。";
+    if (ok) {
+      App.currentUser = { user_id: data.user_id, username: data.username };
+      showNav(true);
+      showToast("ログインしました！", "success");
+      navigate("home");
+    } else {
+      errorEl.textContent = data.error || "ログインに失敗しました。";
+    }
+  } catch (err) {
+    errorEl.textContent = "通信エラーが発生しました。もう一度お試しください。";
+  } finally {
     btn.disabled = false;
     btn.textContent = "ログイン";
   }
@@ -129,18 +134,23 @@ async function handleRegister() {
   btn.disabled = true;
   btn.textContent = "登録中...";
 
-  const { ok, data } = await api("/auth/register", {
-    method: "POST",
-    body: JSON.stringify({ username, email, password }),
-  });
+  try {
+    const { ok, data } = await api("/auth/register", {
+      method: "POST",
+      body: JSON.stringify({ username, email, password }),
+    });
 
-  if (ok) {
-    App.currentUser = { user_id: data.user_id, username: data.username };
-    showNav(true);
-    showToast("登録が完了しました！", "success");
-    navigate("home");
-  } else {
-    errorEl.textContent = data.error || "登録に失敗しました。";
+    if (ok) {
+      App.currentUser = { user_id: data.user_id, username: data.username };
+      showNav(true);
+      showToast("登録が完了しました！", "success");
+      navigate("home");
+    } else {
+      errorEl.textContent = data.error || "登録に失敗しました。";
+    }
+  } catch (err) {
+    errorEl.textContent = "通信エラーが発生しました。もう一度お試しください。";
+  } finally {
     btn.disabled = false;
     btn.textContent = "登録する";
   }
