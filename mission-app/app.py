@@ -1,5 +1,6 @@
 import os
 from flask import Flask, send_from_directory
+from werkzeug.middleware.proxy_fix import ProxyFix
 from dotenv import load_dotenv
 from database import init_db
 from routes.auth import auth_bp
@@ -14,6 +15,9 @@ load_dotenv()  # .env ファイルを読み込む
 def create_app():
     """Flaskアプリを生成して返すファクトリ関数。"""
     app = Flask(__name__, static_folder="static", static_url_path="/static")
+
+    # Render 等のリバースプロキシ背後で HTTPS / ホスト情報を正しく取得するため ProxyFix を適用
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
 
     # セッション暗号化キー（.env の SECRET_KEY を使う。未設定時は開発用の仮キー）
     app.secret_key = os.getenv("SECRET_KEY", "dev-secret-key-please-change")
@@ -50,10 +54,11 @@ def create_app():
     return app
 
 
+app = create_app()
+
 # このファイルを直接実行したとき（python app.py）にサーバーを起動する
 if __name__ == "__main__":
-    application = create_app()
     debug_mode = os.getenv("FLASK_DEBUG", "0") in ("1", "true", "True")
     bind_host = os.getenv("FLASK_HOST", "127.0.0.1")
     bind_port = int(os.getenv("PORT", 5000))
-    application.run(debug=debug_mode, host=bind_host, port=bind_port)
+    app.run(debug=debug_mode, host=bind_host, port=bind_port)

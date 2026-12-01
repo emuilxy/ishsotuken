@@ -1,13 +1,16 @@
 import sqlite3
 import os
 
-# データベースファイルのパス
-DB_PATH = os.path.join(os.path.dirname(__file__), "missions.db")
+# データベースファイルのパス（環境変数 DB_PATH があれば優先。Render の永続ディスク等に対応）
+DB_PATH = os.getenv("DB_PATH", os.path.join(os.path.dirname(__file__), "missions.db"))
 
 
 def get_db():
     """データベース接続を返す。Row型で取得できるよう設定する。"""
-    conn = sqlite3.connect(DB_PATH)
+    db_dir = os.path.dirname(os.path.abspath(DB_PATH))
+    if db_dir:
+        os.makedirs(db_dir, exist_ok=True)
+    conn = sqlite3.connect(DB_PATH, timeout=30.0)
     conn.row_factory = sqlite3.Row  # 辞書のようにカラム名でアクセスできる
     conn.execute("PRAGMA foreign_keys = ON")  # 外部キー制約を有効化
     return conn
@@ -16,6 +19,7 @@ def get_db():
 def init_db():
     """全テーブルを作成する。アプリ起動時に一度だけ呼ぶ。"""
     conn = get_db()
+    conn.execute("PRAGMA journal_mode = WAL;")
     cursor = conn.cursor()
 
     # ユーザーテーブル
