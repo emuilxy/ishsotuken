@@ -1,15 +1,15 @@
-from database import get_db
+from database import get_db, insert_returning_id
 
 
 def create_goal(user_id, title, description=""):
     """目標を新規作成する。成功したらgoal_idを返す。"""
     conn = get_db()
-    cursor = conn.execute(
+    goal_id = insert_returning_id(
+        conn,
         "INSERT INTO goals (user_id, title, description) VALUES (?, ?, ?)",
         (user_id, title, description),
     )
     conn.commit()
-    goal_id = cursor.lastrowid
     conn.close()
     return goal_id
 

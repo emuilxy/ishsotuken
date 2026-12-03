@@ -5,10 +5,12 @@ services:
     plan: free
     rootDir: mission-app
     buildCommand: pip install -r requirements.txt
-    startCommand: gunicorn -w 1 --threads 4 -b 0.0.0.0:$PORT app:app
+    startCommand: gunicorn -w 1 --threads 4 --timeout 120 -b 0.0.0.0:$PORT app:app
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.7
+      - key: TZ
+        value: Asia/Tokyo
       - key: FLASK_ENV
         value: production
       - key: SECRET_KEY
@@ -17,3 +19,5 @@ services:
         sync: false
       - key: GEMINI_MODEL
         value: gemini-3.8-flash
+      - key: DATABASE_URL
+        sync: false

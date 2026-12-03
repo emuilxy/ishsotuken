@@ -4,14 +4,29 @@ from flask import Blueprint, request, jsonify, session, current_app
 from werkzeug.utils import secure_filename
 from PIL import Image
 from routes import login_required
-from models.post import create_post, get_all_posts, get_post_by_id, toggle_reaction, has_reacted, get_posts_by_following
+from models.post import (
+    create_post,
+    get_all_posts,
+    get_post_by_id,
+    toggle_reaction,
+    has_reacted,
+    get_posts_by_following,
+    save_uploaded_image,
+)
 from models.mission import get_mission_by_id
 from models.follow import get_following_ids
 
 posts_bp = Blueprint("posts", __name__, url_prefix="/posts")
 
-# 画像アップロードを許可する拡張子
+# 画像アップロードを許可する拡張子とMIMEタイプ
 ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "gif", "webp"}
+MIME_TYPES = {
+    "png": "image/png",
+    "jpg": "image/jpeg",
+    "jpeg": "image/jpeg",
+    "gif": "image/gif",
+    "webp": "image/webp",
+}
 
 
 def allowed_file(filename):
@@ -96,10 +111,20 @@ def create():
             # （日本語ファイル名・重複ファイル名・パストラバーサルを回避）
             ext        = file.filename.rsplit(".", 1)[1].lower()
             filename   = f"{uuid.uuid4().hex}.{ext}"
+            file.stream.seek(0)
+            image_bytes = file.stream.read()
+
+            # DB にも永続保存（Render 無料プラン等でのディスク消去対策）
+            content_type = MIME_TYPES.get(ext, "application/octet-stream")
+            save_uploaded_image(filename, content_type, image_bytes)
+
+            # ローカルディスクにも保存（高速配信・ローカル開発用）
             upload_dir = os.path.join(current_app.root_path, "static", "uploads")
             os.makedirs(upload_dir, exist_ok=True)
             save_path  = os.path.join(upload_dir, filename)
-            file.save(save_path)
+            with open(save_path, "wb") as f:
+                f.write(image_bytes)
+
             image_path = f"uploads/{filename}"
 
     post_id = create_post(user_id, mission_id, comment, image_path)

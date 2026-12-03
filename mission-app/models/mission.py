@@ -1,25 +1,25 @@
-from database import get_db
-from datetime import date
+from datetime import timedelta
+from database import get_db, insert_returning_id, today_jst, now_jst_str
 
 
 def create_mission(goal_id, user_id, content, target_date=None):
-    """ミッションを保存する。日付省略時は今日の日付を使う。"""
+    """ミッションを保存する。日付省略時は今日（日本時間）の日付を使う。"""
     if target_date is None:
-        target_date = date.today().isoformat()
+        target_date = today_jst().isoformat()
     conn = get_db()
-    cursor = conn.execute(
+    mission_id = insert_returning_id(
+        conn,
         "INSERT INTO missions (goal_id, user_id, content, date) VALUES (?, ?, ?, ?)",
         (goal_id, user_id, content, target_date),
     )
     conn.commit()
-    mission_id = cursor.lastrowid
     conn.close()
     return mission_id
 
 
 def get_today_missions(user_id):
     """今日のミッションを全目標分まとめて取得する。"""
-    today = date.today().isoformat()
+    today = today_jst().isoformat()
     conn = get_db()
     missions = conn.execute(
         """
@@ -52,10 +52,10 @@ def complete_mission(mission_id, user_id):
     cursor = conn.execute(
         """
         UPDATE missions
-        SET is_completed = 1, completed_at = datetime('now', 'localtime')
+        SET is_completed = 1, completed_at = ?
         WHERE id = ? AND user_id = ? AND is_completed = 0
         """,
-        (mission_id, user_id),
+        (now_jst_str(), mission_id, user_id),
     )
     conn.commit()
     updated = cursor.rowcount > 0
@@ -95,7 +95,7 @@ def get_completed_missions(user_id):
 
 def mission_exists_today(goal_id, user_id):
     """今日の日付でそのgoalのミッションがすでに存在するか確認する。"""
-    today = date.today().isoformat()
+    today = today_jst().isoformat()
     conn = get_db()
     row = conn.execute(
         "SELECT id FROM missions WHERE goal_id = ? AND user_id = ? AND date = ?",
@@ -108,15 +108,14 @@ def mission_exists_today(goal_id, user_id):
 def get_streak(user_id):
     """連続達成日数（streak）を計算して返す。
 
-    今日または昨日から遡って、1日も途切れずに1件以上達成している日数を数える。
+    今日または昨日（日本時間）から遡って、1日も途切れずに1件以上達成している日数を数える。
     """
-    from datetime import timedelta
     conn = get_db()
 
     # 達成済みミッションの日付一覧を降順で取得
     rows = conn.execute(
         """
-        SELECT DISTINCT date(completed_at) AS day
+        SELECT DISTINCT DATE(completed_at) AS day
         FROM missions
         WHERE user_id = ? AND is_completed = 1
         ORDER BY day DESC
@@ -128,8 +127,8 @@ def get_streak(user_id):
     if not rows:
         return 0
 
-    achieved_days = {row["day"] for row in rows}
-    today     = date.today()
+    achieved_days = {str(row["day"]) for row in rows if row["day"] is not None}
+    today     = today_jst()
     yesterday = today - timedelta(days=1)
 
     # 今日か昨日に達成がなければ streak は 0

@@ -1,5 +1,4 @@
-import sqlite3
-from database import get_db
+from database import get_db, INTEGRITY_ERRORS
 
 
 def follow_user(follower_id, following_id):
@@ -12,7 +11,7 @@ def follow_user(follower_id, following_id):
         )
         conn.commit()
         return True
-    except sqlite3.IntegrityError:
+    except INTEGRITY_ERRORS:
         # UNIQUE制約違反（すでにフォロー済み）
         return False
     finally:

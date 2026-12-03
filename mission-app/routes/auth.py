@@ -1,5 +1,5 @@
 from flask import Blueprint, request, jsonify, session
-from models.user import create_user, get_user_by_email, verify_password
+from models.user import create_user, get_user_by_email, get_user_by_id, verify_password
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/auth")
 
@@ -83,8 +83,13 @@ def me():
     if not user_id:
         return jsonify({"logged_in": False}), 200
 
+    user = get_user_by_id(user_id)
+    if user is None:
+        session.clear()
+        return jsonify({"logged_in": False}), 200
+
     return jsonify({
         "logged_in": True,
-        "user_id":   user_id,
-        "username":  session.get("username"),
+        "user_id":   user["id"],
+        "username":  user["username"],
     }), 200

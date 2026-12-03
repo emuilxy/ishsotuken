@@ -1,12 +1,116 @@
-import sqlite3
 import os
+import sqlite3
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 
-# データベースファイルのパス（環境変数 DB_PATH があれば優先。Render の永続ディスク等に対応）
+try:
+    import psycopg
+    from psycopg.rows import dict_row
+except ImportError:
+    psycopg = None
+    dict_row = None
+
+JST = ZoneInfo("Asia/Tokyo")
+
+# データベース接続URL（環境変数 DATABASE_URL があれば PostgreSQL、なければローカル SQLite を使用）
+_raw_database_url = (os.getenv("DATABASE_URL") or "").strip()
+if _raw_database_url.startswith("postgres://"):
+    _raw_database_url = "postgresql://" + _raw_database_url[len("postgres://"):]
+
+DATABASE_URL = _raw_database_url
+IS_POSTGRES = bool(DATABASE_URL)
+
+# SQLite ファイルパス（ローカル開発用。環境変数 DB_PATH があれば優先）
 DB_PATH = os.getenv("DB_PATH", os.path.join(os.path.dirname(__file__), "missions.db"))
+
+# 一意制約違反などを捕捉するための共通例外タプル
+if psycopg is not None:
+    INTEGRITY_ERRORS = (sqlite3.IntegrityError, psycopg.IntegrityError)
+else:
+    INTEGRITY_ERRORS = (sqlite3.IntegrityError,)
+
+
+def today_jst() -> date:
+    """日本時間 (Asia/Tokyo) における本日の日付オブジェクトを返す。"""
+    return datetime.now(JST).date()
+
+
+def now_jst_str() -> str:
+    """日本時間 (Asia/Tokyo) の現在日時を 'YYYY-MM-DD HH:MM:SS' 形式で返す。"""
+    return datetime.now(JST).strftime("%Y-%m-%d %H:%M:%S")
+
+
+def _normalize_row(row):
+    """DBから返された1行を dict 互換に正規化し、date/datetime を文字列に変換する。"""
+    if row is None:
+        return None
+    if isinstance(row, sqlite3.Row):
+        return row
+    normalized = {}
+    for k, v in row.items():
+        if isinstance(v, datetime):
+            normalized[k] = v.strftime("%Y-%m-%d %H:%M:%S")
+        elif isinstance(v, date):
+            normalized[k] = v.isoformat()
+        else:
+            normalized[k] = v
+    return normalized
+
+
+class _PostgresCursorWrapper:
+    """sqlite3.Cursor と互換性のあるインターフェースを提供するラッパー。"""
+
+    def __init__(self, cursor):
+        self._cursor = cursor
+
+    @property
+    def rowcount(self):
+        return self._cursor.rowcount
+
+    def execute(self, sql, params=()):
+        pg_sql = sql.replace("?", "%s")
+        self._cursor.execute(pg_sql, params)
+        return self
+
+    def fetchone(self):
+        return _normalize_row(self._cursor.fetchone())
+
+    def fetchall(self):
+        return [_normalize_row(r) for r in self._cursor.fetchall()]
+
+
+class _PostgresConnectionWrapper:
+    """sqlite3.Connection と互換性のあるインターフェースを提供するラッパー。"""
+
+    def __init__(self, conn):
+        self._conn = conn
+
+    def cursor(self):
+        return _PostgresCursorWrapper(self._conn.cursor())
+
+    def execute(self, sql, params=()):
+        cur = self.cursor()
+        cur.execute(sql, params)
+        return cur
+
+    def commit(self):
+        self._conn.commit()
+
+    def rollback(self):
+        self._conn.rollback()
+
+    def close(self):
+        self._conn.close()
 
 
 def get_db():
-    """データベース接続を返す。Row型で取得できるよう設定する。"""
+    """データベース接続を返す。DATABASE_URL があれば PostgreSQL、なければ SQLite を使う。"""
+    if IS_POSTGRES:
+        if psycopg is None:
+            raise RuntimeError("PostgreSQL に接続するには psycopg パッケージが必要です。")
+        conn = psycopg.connect(DATABASE_URL, row_factory=dict_row, connect_timeout=15)
+        return _PostgresConnectionWrapper(conn)
+
     db_dir = os.path.dirname(os.path.abspath(DB_PATH))
     if db_dir:
         os.makedirs(db_dir, exist_ok=True)
@@ -16,87 +120,118 @@ def get_db():
     return conn
 
 
+def insert_returning_id(conn, sql, params=()):
+    """INSERT 文を実行し、生成された id を返す（SQLite / PostgreSQL 両対応）。"""
+    if IS_POSTGRES:
+        pg_sql = f"{sql.rstrip().rstrip(';')} RETURNING id"
+        cur = conn.execute(pg_sql, params)
+        row = cur.fetchone()
+        return row["id"]
+    cur = conn.execute(sql, params)
+    return cur.lastrowid
+
+
 def init_db():
     """全テーブルを作成する。アプリ起動時に一度だけ呼ぶ。"""
     conn = get_db()
-    conn.execute("PRAGMA journal_mode = WAL;")
+    if not IS_POSTGRES:
+        conn.execute("PRAGMA journal_mode = WAL;")
     cursor = conn.cursor()
 
+    pk_type = "SERIAL PRIMARY KEY" if IS_POSTGRES else "INTEGER PRIMARY KEY AUTOINCREMENT"
+    dt_type = "TIMESTAMP" if IS_POSTGRES else "DATETIME"
+    dt_default = (
+        "(CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Tokyo')"
+        if IS_POSTGRES
+        else "(datetime('now', 'localtime'))"
+    )
+    blob_type = "BYTEA" if IS_POSTGRES else "BLOB"
+
     # ユーザーテーブル
-    cursor.execute("""
+    cursor.execute(f"""
         CREATE TABLE IF NOT EXISTS users (
-            id           INTEGER PRIMARY KEY AUTOINCREMENT,
-            username     TEXT    NOT NULL,
-            email        TEXT    NOT NULL UNIQUE,
-            password_hash TEXT   NOT NULL,
-            created_at   DATETIME DEFAULT (datetime('now', 'localtime'))
+            id            {pk_type},
+            username      TEXT      NOT NULL,
+            email         TEXT      NOT NULL UNIQUE,
+            password_hash TEXT      NOT NULL,
+            created_at    {dt_type} DEFAULT {dt_default}
         )
     """)
 
     # 目標テーブル
-    cursor.execute("""
+    cursor.execute(f"""
         CREATE TABLE IF NOT EXISTS goals (
-            id          INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id     INTEGER NOT NULL,
-            title       TEXT    NOT NULL,
+            id          {pk_type},
+            user_id     INTEGER   NOT NULL,
+            title       TEXT      NOT NULL,
             description TEXT,
-            created_at  DATETIME DEFAULT (datetime('now', 'localtime')),
+            created_at  {dt_type} DEFAULT {dt_default},
             FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
         )
     """)
 
     # ミッションテーブル
-    cursor.execute("""
+    cursor.execute(f"""
         CREATE TABLE IF NOT EXISTS missions (
-            id           INTEGER PRIMARY KEY AUTOINCREMENT,
-            goal_id      INTEGER NOT NULL,
-            user_id      INTEGER NOT NULL,
-            content      TEXT    NOT NULL,
-            date         DATE    NOT NULL,
-            is_completed INTEGER NOT NULL DEFAULT 0,  -- 0: 未達成, 1: 達成済み
-            completed_at DATETIME,
+            id           {pk_type},
+            goal_id      INTEGER   NOT NULL,
+            user_id      INTEGER   NOT NULL,
+            content      TEXT      NOT NULL,
+            date         DATE      NOT NULL,
+            is_completed INTEGER   NOT NULL DEFAULT 0,
+            completed_at {dt_type},
             FOREIGN KEY (goal_id) REFERENCES goals(id) ON DELETE CASCADE,
             FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
         )
     """)
 
     # 共有投稿テーブル
-    cursor.execute("""
+    cursor.execute(f"""
         CREATE TABLE IF NOT EXISTS posts (
-            id          INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id     INTEGER NOT NULL,
-            mission_id  INTEGER NOT NULL,
+            id          {pk_type},
+            user_id     INTEGER   NOT NULL,
+            mission_id  INTEGER   NOT NULL,
             comment     TEXT,
             image_path  TEXT,
-            created_at  DATETIME DEFAULT (datetime('now', 'localtime')),
+            created_at  {dt_type} DEFAULT {dt_default},
             FOREIGN KEY (user_id)    REFERENCES users(id)    ON DELETE CASCADE,
             FOREIGN KEY (mission_id) REFERENCES missions(id) ON DELETE CASCADE
         )
     """)
 
     # リアクションテーブル
-    cursor.execute("""
+    cursor.execute(f"""
         CREATE TABLE IF NOT EXISTS reactions (
-            id         INTEGER PRIMARY KEY AUTOINCREMENT,
-            post_id    INTEGER NOT NULL,
-            user_id    INTEGER NOT NULL,
-            created_at DATETIME DEFAULT (datetime('now', 'localtime')),
-            UNIQUE (post_id, user_id),  -- 1ユーザー1投稿につき1リアクションのみ
+            id         {pk_type},
+            post_id    INTEGER   NOT NULL,
+            user_id    INTEGER   NOT NULL,
+            created_at {dt_type} DEFAULT {dt_default},
+            UNIQUE (post_id, user_id),
             FOREIGN KEY (post_id)  REFERENCES posts(id) ON DELETE CASCADE,
             FOREIGN KEY (user_id)  REFERENCES users(id) ON DELETE CASCADE
         )
     """)
 
     # フォローテーブル
-    cursor.execute("""
+    cursor.execute(f"""
         CREATE TABLE IF NOT EXISTS follows (
-            id          INTEGER PRIMARY KEY AUTOINCREMENT,
-            follower_id INTEGER NOT NULL,  -- フォローする側
-            following_id INTEGER NOT NULL, -- フォローされる側
-            created_at  DATETIME DEFAULT (datetime('now', 'localtime')),
-            UNIQUE (follower_id, following_id),  -- 同じ組み合わせは1件のみ
+            id           {pk_type},
+            follower_id  INTEGER   NOT NULL,
+            following_id INTEGER   NOT NULL,
+            created_at   {dt_type} DEFAULT {dt_default},
+            UNIQUE (follower_id, following_id),
             FOREIGN KEY (follower_id)  REFERENCES users(id) ON DELETE CASCADE,
             FOREIGN KEY (following_id) REFERENCES users(id) ON DELETE CASCADE
+        )
+    """)
+
+    # アップロード画像永続化テーブル（Render 無料プランのディスク消去対策）
+    cursor.execute(f"""
+        CREATE TABLE IF NOT EXISTS uploaded_images (
+            filename     TEXT      PRIMARY KEY,
+            content_type TEXT      NOT NULL,
+            data         {blob_type} NOT NULL,
+            created_at   {dt_type} DEFAULT {dt_default}
         )
     """)
 
@@ -110,4 +245,5 @@ def init_db():
 
     conn.commit()
     conn.close()
-    print("データベースの初期化が完了しました。")
+    db_kind = "PostgreSQL" if IS_POSTGRES else "SQLite"
+    print(f"データベースの初期化が完了しました ({db_kind})。")

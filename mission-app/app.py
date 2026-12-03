@@ -1,8 +1,9 @@
 import os
-from flask import Flask, send_from_directory
+from flask import Flask, send_from_directory, Response, abort
 from werkzeug.middleware.proxy_fix import ProxyFix
 from dotenv import load_dotenv
 from database import init_db
+from models.post import get_uploaded_image
 from routes.auth import auth_bp
 from routes.goals import goals_bp
 from routes.missions import missions_bp
@@ -50,6 +51,21 @@ def create_app():
     @app.route("/sw.js")
     def service_worker():
         return send_from_directory(app.static_folder, "sw.js")
+
+    # アップロード画像の配信（ディスク上にない場合は DB から復元配信）
+    @app.route("/static/uploads/<filename>")
+    def serve_uploaded_image(filename):
+        upload_dir = os.path.join(app.root_path, "static", "uploads")
+        local_path = os.path.join(upload_dir, filename)
+        if os.path.isfile(local_path):
+            return send_from_directory(upload_dir, filename)
+
+        img = get_uploaded_image(filename)
+        if img is not None:
+            content_type, data = img
+            return Response(data, mimetype=content_type)
+
+        abort(404)
 
     return app
 

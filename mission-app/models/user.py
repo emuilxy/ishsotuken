@@ -1,5 +1,4 @@
-import sqlite3
-from database import get_db
+from database import get_db, insert_returning_id, INTEGRITY_ERRORS
 from werkzeug.security import generate_password_hash, check_password_hash
 
 
@@ -8,13 +7,14 @@ def create_user(username, email, password):
     password_hash = generate_password_hash(password)
     conn = get_db()
     try:
-        cursor = conn.execute(
+        user_id = insert_returning_id(
+            conn,
             "INSERT INTO users (username, email, password_hash) VALUES (?, ?, ?)",
             (username, email, password_hash),
         )
         conn.commit()
-        return cursor.lastrowid
-    except sqlite3.IntegrityError:
+        return user_id
+    except INTEGRITY_ERRORS:
         # メールアドレス重複など
         return None
     finally:

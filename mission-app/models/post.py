@@ -1,15 +1,15 @@
-from database import get_db
+from database import get_db, insert_returning_id
 
 
 def create_post(user_id, mission_id, comment="", image_path=None):
     """達成投稿を作成する。成功したらpost_idを返す。"""
     conn = get_db()
-    cursor = conn.execute(
+    post_id = insert_returning_id(
+        conn,
         "INSERT INTO posts (user_id, mission_id, comment, image_path) VALUES (?, ?, ?, ?)",
         (user_id, mission_id, comment, image_path),
     )
     conn.commit()
-    post_id = cursor.lastrowid
     conn.close()
     return post_id
 
@@ -82,9 +82,9 @@ def toggle_reaction(post_id, user_id):
             reacted = True
 
         cursor.execute(
-            "SELECT COUNT(*) FROM reactions WHERE post_id = ?", (post_id,)
+            "SELECT COUNT(*) AS cnt FROM reactions WHERE post_id = ?", (post_id,)
         )
-        count = cursor.fetchone()[0]
+        count = cursor.fetchone()["cnt"]
         conn.commit()
         return {"reacted": reacted, "count": count}
     finally:
@@ -129,3 +129,27 @@ def get_posts_by_following(user_id, following_ids):
     ).fetchall()
     conn.close()
     return posts
+
+
+def save_uploaded_image(filename, content_type, data):
+    """アップロードされた画像バイナリをDBに永続保存する。"""
+    conn = get_db()
+    conn.execute(
+        "INSERT INTO uploaded_images (filename, content_type, data) VALUES (?, ?, ?)",
+        (filename, content_type, data),
+    )
+    conn.commit()
+    conn.close()
+
+
+def get_uploaded_image(filename):
+    """DBから画像バイナリとContent-Typeを取得する。見つからなければNone。"""
+    conn = get_db()
+    row = conn.execute(
+        "SELECT content_type, data FROM uploaded_images WHERE filename = ?",
+        (filename,),
+    ).fetchone()
+    conn.close()
+    if row is None:
+        return None
+    return row["content_type"], bytes(row["data"])
