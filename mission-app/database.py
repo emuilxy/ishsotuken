@@ -180,6 +180,7 @@ def init_db():
             date         DATE      NOT NULL,
             is_completed INTEGER   NOT NULL DEFAULT 0,
             completed_at {dt_type},
+            UNIQUE (goal_id, date),
             FOREIGN KEY (goal_id) REFERENCES goals(id) ON DELETE CASCADE,
             FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
         )

@@ -26,7 +26,7 @@ def create_app():
     # Cookie セキュリティ設定
     app.config["SESSION_COOKIE_HTTPONLY"] = True
     app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
-    app.config["SESSION_COOKIE_SECURE"] = os.getenv("FLASK_ENV") == "production"
+    app.config["SESSION_COOKIE_SECURE"] = os.getenv("APP_ENV") == "production"
 
     # アップロードファイルの最大サイズ: 8MB
     app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024
@@ -41,6 +41,22 @@ def create_app():
     # データベースのテーブルを初期化する（存在しなければ作成）
     with app.app_context():
         init_db()
+
+    # セキュリティヘッダを全レスポンスに付与する
+    @app.after_request
+    def set_security_headers(response):
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"]        = "DENY"
+        response.headers["Referrer-Policy"]        = "strict-origin-when-cross-origin"
+        # 画像・JS・CSSのみ自オリジンから読み込み許可
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; "
+            "script-src 'self'; "
+            "style-src 'self' 'unsafe-inline'; "
+            "img-src 'self' data: blob:; "
+            "connect-src 'self';"
+        )
+        return response
 
     # ルート URL でフロントエンドの index.html を返す
     @app.route("/")

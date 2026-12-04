@@ -1,4 +1,4 @@
-from flask import Blueprint, jsonify, session
+from flask import Blueprint, jsonify, session, request
 from routes import login_required
 from models.mission import (
     get_today_missions,
@@ -14,6 +14,9 @@ from models.goal import get_goal_by_id, get_goals_by_user
 from ai_service import generate_mission
 
 missions_bp = Blueprint("missions", __name__, url_prefix="/missions")
+
+# 1ユーザー1日あたりの再生成上限回数
+_REGENERATE_LIMIT = 3
 
 
 @missions_bp.route("/today", methods=["GET"])
@@ -101,6 +104,14 @@ def regenerate(goal_id):
     if existing and existing["is_completed"]:
         return jsonify({"error": "達成済みのミッションは再生成できません。"}), 400
 
+    # レート制限チェック（1日3回まで、セッションで管理）
+    from datetime import date
+    today_str = date.today().isoformat()
+    regen_key = f"regen_{today_str}"
+    regen_count = session.get(regen_key, 0)
+    if regen_count >= _REGENERATE_LIMIT:
+        return jsonify({"error": f"再生成は1日{_REGENERATE_LIMIT}回までです。明日また試してください。"}), 429
+
     # 既存の未達成ミッションを削除して新しく生成する
     if existing:
         delete_mission(existing["id"], user_id)
@@ -108,8 +119,13 @@ def regenerate(goal_id):
     content    = generate_mission(goal["title"], goal["description"] or "")
     mission_id = create_mission(goal_id, user_id, content)
 
+    # 再生成カウントをセッションに記録
+    session[regen_key] = regen_count + 1
+    session.modified   = True
+
     return jsonify({
         "message":    "ミッションを再生成しました。",
         "mission_id": mission_id,
         "content":    content,
+        "regen_remaining": _REGENERATE_LIMIT - (regen_count + 1),
     }), 200

@@ -46,6 +46,66 @@ def is_valid_image(file_storage):
         return False
 
 
+def process_image(file_storage, max_size: int = 1920) -> tuple[bytes, str]:
+    """画像を安全に処理して返す。
+    - EXIF情報（位置情報等）を完全除去
+    - ポリグロットファイル対策（再エンコードで元バイナリを破棄）
+    - 解像度の上限制限
+    - フォーマット検証（JPEG/PNG/GIF/WEBPのみ）
+
+    Returns:
+        (image_bytes, content_type) のタプル
+    """
+    ALLOWED_FORMATS = {"JPEG", "PNG", "GIF", "WEBP"}
+    FORMAT_TO_MIME  = {
+        "JPEG": "image/jpeg",
+        "PNG":  "image/png",
+        "GIF":  "image/gif",
+        "WEBP": "image/webp",
+    }
+    FORMAT_TO_EXT = {
+        "JPEG": "jpg",
+        "PNG":  "png",
+        "GIF":  "gif",
+        "WEBP": "webp",
+    }
+
+    img = Image.open(file_storage.stream)
+
+    if img.format not in ALLOWED_FORMATS:
+        raise ValueError(f"許可されていない画像フォーマットです: {img.format}")
+
+    # EXIF の向き情報を反映してから EXIF ごと破棄する
+    try:
+        from PIL import ImageOps
+        img = ImageOps.exif_transpose(img)
+    except Exception:
+        pass
+
+    # 解像度制限（DoS対策）
+    if img.width > max_size or img.height > max_size:
+        img.thumbnail((max_size, max_size), Image.LANCZOS)
+
+    # RGBA → RGB 変換（JPEG保存時に必要）
+    fmt = img.format or "JPEG"
+    if fmt == "JPEG" and img.mode in ("RGBA", "P"):
+        img = img.convert("RGB")
+
+    # 新規画像として再エンコード（元のバイナリ・EXIFを完全破棄）
+    import io
+    output = io.BytesIO()
+    save_kwargs = {"format": fmt}
+    if fmt == "JPEG":
+        save_kwargs["quality"] = 85
+        save_kwargs["optimize"] = True
+    img.save(output, **save_kwargs)
+    output.seek(0)
+
+    content_type = FORMAT_TO_MIME[fmt]
+    ext          = FORMAT_TO_EXT[fmt]
+    return output.read(), content_type, ext
+
+
 @posts_bp.route("", methods=["GET"])
 def list_posts():
     """投稿一覧を返す（フィード画面用）。
@@ -104,25 +164,24 @@ def create():
     if "image" in request.files:
         file = request.files["image"]
         if file and file.filename:
-            if not allowed_file(file.filename) or not is_valid_image(file):
+            if not allowed_file(file.filename):
                 return jsonify({"error": "不正な画像ファイルです。有効な画像（png, jpg, gif, webp）を指定してください。"}), 400
 
-            # 拡張子を取り出してUUIDでユニークなファイル名を生成する
-            # （日本語ファイル名・重複ファイル名・パストラバーサルを回避）
-            ext        = file.filename.rsplit(".", 1)[1].lower()
-            filename   = f"{uuid.uuid4().hex}.{ext}"
-            file.stream.seek(0)
-            image_bytes = file.stream.read()
+            try:
+                # EXIF除去・再エンコード・解像度制限を適用
+                image_bytes, content_type, ext = process_image(file)
+            except Exception as e:
+                return jsonify({"error": f"画像の処理に失敗しました: {str(e)}"}), 400
+
+            filename = f"{uuid.uuid4().hex}.{ext}"
 
             # DB にも永続保存（Render 無料プラン等でのディスク消去対策）
-            content_type = MIME_TYPES.get(ext, "application/octet-stream")
             save_uploaded_image(filename, content_type, image_bytes)
 
             # ローカルディスクにも保存（高速配信・ローカル開発用）
             upload_dir = os.path.join(current_app.root_path, "static", "uploads")
             os.makedirs(upload_dir, exist_ok=True)
-            save_path  = os.path.join(upload_dir, filename)
-            with open(save_path, "wb") as f:
+            with open(os.path.join(upload_dir, filename), "wb") as f:
                 f.write(image_bytes)
 
             image_path = f"uploads/{filename}"
