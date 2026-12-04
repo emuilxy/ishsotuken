@@ -11,12 +11,12 @@ _api_key = os.getenv("GEMINI_API_KEY")
 
 # 利用可能なモデルを優先順に試す（混雑・廃止に備えた複数候補）
 # 環境変数 GEMINI_MODEL で先頭モデルを上書き可能
-_DEFAULT_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
+_DEFAULT_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite")
 _FALLBACK_MODELS = [
-    "gemini-3.7-flash",
-    "gemini-3.6-flash",
     "gemini-3.5-flash",
-    "gemini-3.1-flash-lite",
+    "gemini-3.6-flash",
+    "gemini-3.7-flash",
+    "gemini-3.8-flash",
 ]
 _MODELS = [_DEFAULT_MODEL] + [m for m in _FALLBACK_MODELS if m != _DEFAULT_MODEL]
 

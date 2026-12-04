@@ -1,5 +1,7 @@
 import os
-from flask import Flask, send_from_directory, Response, abort
+from flask import Flask, send_from_directory, Response, abort, request, jsonify
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
 from werkzeug.middleware.proxy_fix import ProxyFix
 from dotenv import load_dotenv
 from database import init_db
@@ -10,7 +12,14 @@ from routes.missions import missions_bp
 from routes.posts import posts_bp
 from routes.follows import follows_bp
 
-load_dotenv()  # .env ファイルを読み込む
+load_dotenv()
+
+# レート制限（IPアドレス単位）
+limiter = Limiter(
+    key_func=get_remote_address,
+    default_limits=[],          # デフォルトは制限なし（個別に設定）
+    storage_uri="memory://",    # 開発環境はメモリ、本番はRedis等に変更可
+)
 
 
 def create_app():
@@ -38,9 +47,37 @@ def create_app():
     app.register_blueprint(posts_bp)
     app.register_blueprint(follows_bp)
 
+    # Limiter をアプリに紐付ける
+    limiter.init_app(app)
+
+    # エンドポイント別のレート制限を設定する
+    # ログイン：1分10回・1時間30回（総当たり攻撃対策）
+    limiter.limit("10 per minute; 30 per hour")(auth_bp)
+    # 目標登録（AI生成を伴う）：1分3回・1日20回
+    limiter.limit("3 per minute; 20 per day")(goals_bp)
+    # ミッション再生成（AI生成を伴う）：1分2回・1日10回
+    limiter.limit("2 per minute; 10 per day")(missions_bp)
+
     # データベースのテーブルを初期化する（存在しなければ作成）
     with app.app_context():
         init_db()
+
+    # API リクエストに X-Requested-With ヘッダがあるか検証（CSRF対策）
+    # /auth/* と静的ファイルは除外する
+    @app.before_request
+    def csrf_check():
+        if request.path.startswith("/static") or request.path in ("/", "/sw.js"):
+            return None
+        if request.method in ("GET", "HEAD", "OPTIONS"):
+            return None
+        # POSTなどの変更系リクエストにカスタムヘッダを要求する
+        if request.headers.get("X-Requested-With") != "XMLHttpRequest":
+            return jsonify({"error": "不正なリクエストです。"}), 403
+
+    # レート制限超過時はJSONでエラーを返す
+    @app.errorhandler(429)
+    def ratelimit_handler(e):
+        return jsonify({"error": "リクエストが多すぎます。しばらく待ってから再試行してください。"}), 429
 
     # セキュリティヘッダを全レスポンスに付与する
     @app.after_request

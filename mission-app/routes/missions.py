@@ -105,9 +105,9 @@ def regenerate(goal_id):
         return jsonify({"error": "達成済みのミッションは再生成できません。"}), 400
 
     # レート制限チェック（1日3回まで、セッションで管理）
-    from datetime import date
-    today_str = date.today().isoformat()
-    regen_key = f"regen_{today_str}"
+    from database import today_jst
+    today_str   = today_jst().isoformat()
+    regen_key   = f"regen_{today_str}"
     regen_count = session.get(regen_key, 0)
     if regen_count >= _REGENERATE_LIMIT:
         return jsonify({"error": f"再生成は1日{_REGENERATE_LIMIT}回までです。明日また試してください。"}), 429

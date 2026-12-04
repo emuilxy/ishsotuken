@@ -32,22 +32,52 @@ function escapeHtml(str) {
 
 /**
  * JSON を送受信するシンプルな fetch ラッパー。
+ * - X-Requested-With ヘッダで CSRF 対策（カスタムヘッダ検証）
+ * - 401 受信時は自動でログイン画面へ遷移
+ * - オフライン等で fetch 自体が失敗した場合もエラーオブジェクトを返す
  * @param {string} url
  * @param {object} options fetch オプション（省略可）
- * @returns {Promise<{ok: boolean, data: any}>}
+ * @returns {Promise<{ok: boolean, status: number, data: any}>}
  */
 async function api(url, options = {}) {
   const defaults = {
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      "X-Requested-With": "XMLHttpRequest",   // CSRF対策：カスタムヘッダ
+    },
     credentials: "same-origin",
   };
+
   // multipart/form-data のときは Content-Type を自動設定させるために除去する
+  // ただし X-Requested-With は残す
   if (options.body instanceof FormData) {
     delete defaults.headers["Content-Type"];
   }
-  const res = await fetch(url, { ...defaults, ...options });
-  const data = await res.json().catch(() => ({}));
-  return { ok: res.ok, status: res.status, data };
+
+  // options.headers がある場合はマージする（上書きではなく結合）
+  const mergedHeaders = { ...defaults.headers, ...(options.headers || {}) };
+  const fetchOptions  = { ...defaults, ...options, headers: mergedHeaders };
+
+  try {
+    const res  = await fetch(url, fetchOptions);
+    const data = await res.json().catch(() => ({}));
+
+    // 認証切れ（セッション期限切れ等）の場合はログイン画面へ
+    if (res.status === 401 && !url.startsWith("/auth/")) {
+      App.currentUser = null;
+      showNav(false);
+      navigate("login");
+      return { ok: false, status: 401, data: { error: "セッションが切れました。再ログインしてください。" } };
+    }
+
+    return { ok: res.ok, status: res.status, data };
+
+  } catch (err) {
+    // オフライン・ネットワーク切断時
+    console.warn("通信エラー:", err);
+    showToast("通信に失敗しました。接続を確認してください。", "error");
+    return { ok: false, status: 0, data: { error: "通信に失敗しました。" } };
+  }
 }
 
 // ===== トースト通知 =====
