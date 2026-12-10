@@ -156,9 +156,9 @@ def get_regenerate_count_today(user_id) -> int:
     conn  = get_db()
     # 今日存在するミッション数（目標数と同じはず）
     existing = conn.execute(
-        "SELECT COUNT(*) FROM missions WHERE user_id = ? AND date = ?",
+        "SELECT COUNT(*) AS cnt FROM missions WHERE user_id = ? AND date = ?",
         (user_id, today),
-    ).fetchone()[0]
+    ).fetchone()["cnt"]
 
     # 今日の再生成回数を専用カウンタテーブルで管理（シンプルにセッションで代替）
     # ここでは簡易実装としてFlaskセッションを使う（routes側で処理）

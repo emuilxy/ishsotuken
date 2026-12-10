@@ -46,7 +46,7 @@ def is_valid_image(file_storage):
         return False
 
 
-def process_image(file_storage, max_size: int = 1920) -> tuple[bytes, str]:
+def process_image(file_storage, max_size: int = 1920) -> tuple[bytes, str, str]:
     """画像を安全に処理して返す。
     - EXIF情報（位置情報等）を完全除去
     - ポリグロットファイル対策（再エンコードで元バイナリを破棄）
@@ -54,7 +54,7 @@ def process_image(file_storage, max_size: int = 1920) -> tuple[bytes, str]:
     - フォーマット検証（JPEG/PNG/GIF/WEBPのみ）
 
     Returns:
-        (image_bytes, content_type) のタプル
+        (image_bytes, content_type, ext) のタプル
     """
     ALLOWED_FORMATS = {"JPEG", "PNG", "GIF", "WEBP"}
     FORMAT_TO_MIME  = {
@@ -71,9 +71,10 @@ def process_image(file_storage, max_size: int = 1920) -> tuple[bytes, str]:
     }
 
     img = Image.open(file_storage.stream)
+    orig_format = img.format
 
-    if img.format not in ALLOWED_FORMATS:
-        raise ValueError(f"許可されていない画像フォーマットです: {img.format}")
+    if orig_format not in ALLOWED_FORMATS:
+        raise ValueError(f"許可されていない画像フォーマットです: {orig_format}")
 
     # EXIF の向き情報を反映してから EXIF ごと破棄する
     try:
@@ -86,9 +87,9 @@ def process_image(file_storage, max_size: int = 1920) -> tuple[bytes, str]:
     if img.width > max_size or img.height > max_size:
         img.thumbnail((max_size, max_size), Image.LANCZOS)
 
-    # RGBA → RGB 変換（JPEG保存時に必要）
-    fmt = img.format or "JPEG"
-    if fmt == "JPEG" and img.mode in ("RGBA", "P"):
+    # RGBA 等 → RGB 変換（JPEG保存時に必要）
+    fmt = orig_format or "JPEG"
+    if fmt == "JPEG" and img.mode in ("RGBA", "LA", "P"):
         img = img.convert("RGB")
 
     # 新規画像として再エンコード（元のバイナリ・EXIFを完全破棄）

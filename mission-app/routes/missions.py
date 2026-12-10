@@ -1,5 +1,6 @@
 from flask import Blueprint, jsonify, session, request
 from routes import login_required
+from database import INTEGRITY_ERRORS, today_jst
 from models.mission import (
     get_today_missions,
     get_mission_by_id,
@@ -38,8 +39,12 @@ def today():
     for goal in user_goals:
         if goal["id"] not in existing_goal_ids:
             content = generate_mission(goal["title"], goal["description"] or "")
-            create_mission(goal["id"], user_id, content)
-            new_generated = True
+            try:
+                create_mission(goal["id"], user_id, content)
+                new_generated = True
+            except INTEGRITY_ERRORS:
+                # 並行リクエストにより既に今日分が作成されていた場合はスキップ
+                pass
 
     # 新規生成があった場合は最新の一覧を再取得
     if new_generated:

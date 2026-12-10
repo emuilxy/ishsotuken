@@ -35,7 +35,9 @@ def create_app():
     # Cookie セキュリティ設定
     app.config["SESSION_COOKIE_HTTPONLY"] = True
     app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
-    app.config["SESSION_COOKIE_SECURE"] = os.getenv("APP_ENV") == "production"
+    app.config["SESSION_COOKIE_SECURE"] = (
+        os.getenv("APP_ENV") == "production" or os.getenv("FLASK_ENV") == "production"
+    )
 
     # アップロードファイルの最大サイズ: 8MB
     app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024
@@ -50,13 +52,22 @@ def create_app():
     # Limiter をアプリに紐付ける
     limiter.init_app(app)
 
-    # エンドポイント別のレート制限を設定する
-    # ログイン：1分10回・1時間30回（総当たり攻撃対策）
-    limiter.limit("10 per minute; 30 per hour")(auth_bp)
-    # 目標登録（AI生成を伴う）：1分3回・1日20回
-    limiter.limit("3 per minute; 20 per day")(goals_bp)
-    # ミッション再生成（AI生成を伴う）：1分2回・1日10回
-    limiter.limit("2 per minute; 10 per day")(missions_bp)
+    # エンドポイント別のレート制限（閲覧用の GET や達成・削除等は制限しない）
+    # ログイン・新規登録：総当たり攻撃・スパム登録対策
+    app.view_functions["auth.login"] = limiter.limit("10 per minute; 30 per hour")(
+        app.view_functions["auth.login"]
+    )
+    app.view_functions["auth.register"] = limiter.limit("5 per minute; 20 per hour")(
+        app.view_functions["auth.register"]
+    )
+    # 目標登録（AI生成を伴う POST のみ）：1分3回・1日20回
+    app.view_functions["goals.add_goal"] = limiter.limit("3 per minute; 20 per day")(
+        app.view_functions["goals.add_goal"]
+    )
+    # ミッション再生成（AI生成を伴う POST のみ）：1分2回・1日10回
+    app.view_functions["missions.regenerate"] = limiter.limit("2 per minute; 10 per day")(
+        app.view_functions["missions.regenerate"]
+    )
 
     # データベースのテーブルを初期化する（存在しなければ作成）
     with app.app_context():
