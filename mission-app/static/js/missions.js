@@ -12,12 +12,54 @@ function renderHome() {
       <div class="page-header">
         <span class="page-title">🏠 今日のミッション</span>
       </div>
-      <div class="card-sub" style="margin-bottom:16px;">${today}</div>
+      <div class="card-sub" style="margin-bottom:12px;">${today}</div>
+      <div id="home-summary"></div>
       <div id="missions-list"><div class="spinner"></div></div>
     </div>
   `;
 
   loadTodayMissions();
+}
+
+function renderHomeSummary(missions, streak) {
+  const summaryEl = document.getElementById("home-summary");
+  if (!summaryEl) return;
+
+  const total = missions.length;
+  if (total === 0) {
+    if (streak > 0) {
+      summaryEl.innerHTML = `
+        <div class="home-summary">
+          <div class="summary-top" style="margin-bottom:0;">
+            <span class="streak-badge">🔥 ${streak}日連続達成中！</span>
+            <span class="progress-text">目標を追加しよう</span>
+          </div>
+        </div>`;
+    } else {
+      summaryEl.innerHTML = "";
+    }
+    return;
+  }
+
+  const done = missions.filter((m) => m.is_completed === 1 || m.is_completed === true).length;
+  const percent = Math.round((done / total) * 100);
+  const allDone = done === total;
+  const streakText = streak > 0 ? `🔥 ${streak}日連続！` : "✨ 今日からスタート";
+  const statusText = allDone
+    ? `🎉 すべて達成！（${done} / ${total}）`
+    : `今日の進捗：${done} / ${total} 完了`;
+
+  summaryEl.innerHTML = `
+    <div class="home-summary ${allDone ? "all-done" : ""}">
+      <div class="summary-top">
+        <span class="streak-badge">${streakText}</span>
+        <span class="progress-text">${statusText}</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" style="width:${percent}%;"></div>
+      </div>
+    </div>
+  `;
 }
 
 async function loadTodayMissions() {
@@ -29,7 +71,13 @@ async function loadTodayMissions() {
     return;
   }
 
-  if (data.length === 0) {
+  // 後方互換のため配列形式と { missions, streak } 形式の両方に対応
+  const missions = Array.isArray(data) ? data : (data.missions || []);
+  const streak   = Array.isArray(data) ? 0    : (data.streak   || 0);
+
+  renderHomeSummary(missions, streak);
+
+  if (missions.length === 0) {
     listEl.innerHTML = `
       <div class="empty-state">
         <div class="empty-icon">🎯</div>
@@ -38,7 +86,7 @@ async function loadTodayMissions() {
     return;
   }
 
-  listEl.innerHTML = data.map((m) => renderMissionCard(m)).join("");
+  listEl.innerHTML = missions.map((m) => renderMissionCard(m)).join("");
   attachMissionEvents();
 }
 
@@ -119,6 +167,13 @@ async function handleComplete(missionId) {
         newShare.addEventListener("click", () => renderPostForm(missionId, content));
       }
     }
+
+    // 上部サマリー（今日の進捗と連続日数）をリアルタイム更新
+    const cards = Array.from(document.querySelectorAll("#missions-list .mission-card"));
+    const currentState = cards.map((el) => ({
+      is_completed: el.classList.contains("completed") ? 1 : 0,
+    }));
+    renderHomeSummary(currentState, data.streak || 0);
   } else {
     showToast(data.error || "達成記録に失敗しました。", "error");
     if (btn) { btn.disabled = false; btn.textContent = "達成した！ 🎉"; }

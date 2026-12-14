@@ -153,3 +153,37 @@ def get_uploaded_image(filename):
     if row is None:
         return None
     return row["content_type"], bytes(row["data"])
+
+
+def delete_post(post_id, user_id):
+    """自分の投稿を削除する。画像がある場合は uploaded_images からも削除する。
+    成功時は元の image_path (または "") を返し、失敗時は None を返す。
+    """
+    conn = get_db()
+    try:
+        row = conn.execute(
+            "SELECT id, image_path FROM posts WHERE id = ? AND user_id = ?",
+            (post_id, user_id),
+        ).fetchone()
+        if row is None:
+            return None
+
+        image_path = row["image_path"]
+        cursor = conn.execute(
+            "DELETE FROM posts WHERE id = ? AND user_id = ?",
+            (post_id, user_id),
+        )
+        if cursor.rowcount == 0:
+            return None
+
+        if image_path:
+            filename = image_path.split("/")[-1]
+            conn.execute(
+                "DELETE FROM uploaded_images WHERE filename = ?",
+                (filename,),
+            )
+
+        conn.commit()
+        return image_path or ""
+    finally:
+        conn.close()

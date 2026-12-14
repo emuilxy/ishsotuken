@@ -194,8 +194,12 @@ function renderProfile() {
 async function loadProfileStats() {
   const { ok, data } = await api("/missions/history");
   if (!ok) return;
-  document.getElementById("stat-total").textContent  = data.missions.length;
-  document.getElementById("stat-streak").textContent = data.streak;
+  // ページ遷移で要素が消えている場合は何もしない
+  const totalEl  = document.getElementById("stat-total");
+  const streakEl = document.getElementById("stat-streak");
+  if (!totalEl || !streakEl) return;
+  totalEl.textContent  = data.missions.length;
+  streakEl.textContent = data.streak;
 }
 
 async function handleLogout() {

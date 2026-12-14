@@ -17,6 +17,7 @@ function renderHistory() {
 
 async function loadHistory() {
   const listEl = document.getElementById("history-list");
+  if (!listEl) return;
   const { ok, data } = await api("/missions/history");
 
   if (!ok) {

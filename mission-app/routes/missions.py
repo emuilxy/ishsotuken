@@ -8,6 +8,7 @@ from models.mission import (
     delete_mission,
     get_completed_missions,
     get_streak,
+    get_recent_missions_by_goal,
     mission_exists_today,
     create_mission,
 )
@@ -33,12 +34,13 @@ def today():
     today_missions = get_today_missions(user_id)
     existing_goal_ids = {m["goal_id"] for m in today_missions}
 
-    # ユーザーの全目標を取得し、今日分が未生成の目標があれば自動生成
+    # ユーザーの全目標を取得し、今日分が未生成の目標があれば直近履歴を参照して自動生成
     user_goals = get_goals_by_user(user_id)
     new_generated = False
     for goal in user_goals:
         if goal["id"] not in existing_goal_ids:
-            content = generate_mission(goal["title"], goal["description"] or "")
+            recent  = get_recent_missions_by_goal(goal["id"], user_id, limit=5)
+            content = generate_mission(goal["title"], goal["description"] or "", recent_missions=recent)
             try:
                 create_mission(goal["id"], user_id, content)
                 new_generated = True
@@ -50,7 +52,8 @@ def today():
     if new_generated:
         today_missions = get_today_missions(user_id)
 
-    return jsonify([dict(m) for m in today_missions]), 200
+    streak = get_streak(user_id)
+    return jsonify({"missions": [dict(m) for m in today_missions], "streak": streak}), 200
 
 
 @missions_bp.route("/<int:mission_id>/complete", methods=["POST"])
@@ -117,11 +120,14 @@ def regenerate(goal_id):
     if regen_count >= _REGENERATE_LIMIT:
         return jsonify({"error": f"再生成は1日{_REGENERATE_LIMIT}回までです。明日また試してください。"}), 429
 
+    # 重複回避のため削除前に直近履歴（却下する案も含む）を取得しておく
+    recent = get_recent_missions_by_goal(goal_id, user_id, limit=5)
+
     # 既存の未達成ミッションを削除して新しく生成する
     if existing:
         delete_mission(existing["id"], user_id)
 
-    content    = generate_mission(goal["title"], goal["description"] or "")
+    content    = generate_mission(goal["title"], goal["description"] or "", recent_missions=recent)
     mission_id = create_mission(goal_id, user_id, content)
 
     # 再生成カウントをセッションに記録

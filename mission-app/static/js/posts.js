@@ -69,6 +69,10 @@ async function loadFeed() {
   listEl.querySelectorAll(".reaction-btn").forEach((btn) => {
     btn.addEventListener("click", () => handleReact(Number(btn.dataset.id)));
   });
+
+  listEl.querySelectorAll(".post-delete-btn").forEach((btn) => {
+    btn.addEventListener("click", () => handleDeletePost(Number(btn.dataset.id)));
+  });
 }
 
 function renderPostCard(p) {
@@ -77,6 +81,10 @@ function renderPostCard(p) {
     : "";
 
   const reactedClass = p.reacted_by_me ? "reacted" : "";
+  const isMyPost = App.currentUser && p.user_id === App.currentUser.user_id;
+  const deleteBtnHtml = isMyPost
+    ? `<button class="post-delete-btn" data-id="${p.id}" title="投稿を削除">🗑️ 削除</button>`
+    : "";
 
   return `
     <div class="card post-card" id="post-${p.id}">
@@ -90,13 +98,43 @@ function renderPostCard(p) {
       </div>
       ${imageHtml}
       ${p.comment ? `<div style="margin-top:8px; font-size:0.95rem;">${escapeHtml(p.comment)}</div>` : ""}
-      <div style="margin-top:10px;">
+      <div class="post-actions">
         <button class="reaction-btn ${reactedClass}" data-id="${p.id}">
           ❤️ <span class="reaction-count">${p.reaction_count}</span>
         </button>
+        ${deleteBtnHtml}
       </div>
     </div>
   `;
+}
+
+async function handleDeletePost(postId) {
+  const confirmed = await showConfirm(
+    "投稿を削除しますか？",
+    "この投稿と添付画像は完全に削除されます。この操作は取り消せません。"
+  );
+  if (!confirmed) return;
+
+  const { ok, data } = await api(`/posts/${postId}`, { method: "DELETE" });
+  if (ok) {
+    showToast("投稿を削除しました。");
+    const card = document.getElementById(`post-${postId}`);
+    if (card) card.remove();
+
+    const listEl = document.getElementById("feed-list");
+    if (listEl && listEl.children.length === 0) {
+      const msg = feedFilter === "following"
+        ? "フォロー中のユーザーの投稿がありません。<br>「フォロー管理」からユーザーを追加しよう！"
+        : "まだ投稿がありません。<br>ミッションを達成して共有しよう！";
+      listEl.innerHTML = `
+        <div class="empty-state">
+          <div class="empty-icon">🌟</div>
+          <p>${msg}</p>
+        </div>`;
+    }
+  } else {
+    showToast(data.error || "削除に失敗しました。", "error");
+  }
 }
 
 async function handleReact(postId) {

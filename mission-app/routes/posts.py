@@ -8,6 +8,7 @@ from models.post import (
     create_post,
     get_all_posts,
     get_post_by_id,
+    delete_post,
     toggle_reaction,
     has_reacted,
     get_posts_by_following,
@@ -206,3 +207,33 @@ def react(post_id):
 
     result = toggle_reaction(post_id, user_id)
     return jsonify(result), 200
+
+
+@posts_bp.route("/<int:post_id>", methods=["DELETE"])
+def remove_post(post_id):
+    """自分の投稿を削除する。添付画像（DB・ディスク）も併せて削除する。"""
+    user_id, err = login_required()
+    if err:
+        return err
+
+    post = get_post_by_id(post_id)
+    if post is None:
+        return jsonify({"error": "投稿が見つかりません。"}), 404
+    if post["user_id"] != user_id:
+        return jsonify({"error": "他人の投稿は削除できません。"}), 403
+
+    deleted_image_path = delete_post(post_id, user_id)
+    if deleted_image_path is None:
+        return jsonify({"error": "投稿の削除に失敗しました。"}), 404
+
+    # ディスク上の画像ファイルが存在する場合は削除する
+    if deleted_image_path:
+        filename   = os.path.basename(deleted_image_path)
+        local_path = os.path.join(current_app.root_path, "static", "uploads", filename)
+        if os.path.isfile(local_path):
+            try:
+                os.remove(local_path)
+            except OSError:
+                pass
+
+    return jsonify({"message": "投稿を削除しました。"}), 200

@@ -146,6 +146,23 @@ def get_streak(user_id):
     return streak
 
 
+def get_recent_missions_by_goal(goal_id, user_id, limit=5):
+    """指定した目標における直近のミッション履歴（新しい順）を返す。"""
+    conn = get_db()
+    rows = conn.execute(
+        """
+        SELECT content, date, is_completed
+        FROM missions
+        WHERE goal_id = ? AND user_id = ?
+        ORDER BY date DESC, id DESC
+        LIMIT ?
+        """,
+        (goal_id, user_id, limit),
+    ).fetchall()
+    conn.close()
+    return rows
+
+
 def get_regenerate_count_today(user_id) -> int:
     """今日（日本時間）のミッション再生成回数を返す。
     再生成は「削除されたミッション」の数で計測する。
