@@ -7,7 +7,7 @@
  *   - API リクエスト (/auth, /goals, /missions, /posts) はキャッシュしない。
  */
 
-const CACHE_NAME = "steply-app-v3";
+const CACHE_NAME = "steply-app-v4";
 
 // インストール時にキャッシュするファイル（アプリシェル）
 const APP_SHELL = [
@@ -56,27 +56,39 @@ self.addEventListener("fetch", (event) => {
     url.pathname.startsWith("/auth") ||
     url.pathname.startsWith("/goals") ||
     url.pathname.startsWith("/missions") ||
-    url.pathname.startsWith("/posts")
+    url.pathname.startsWith("/posts") ||
+    url.pathname.startsWith("/follows")
   ) {
     return; // デフォルトのネットワークリクエストに任せる
   }
 
-  // それ以外（HTML・CSS・JS・画像）は「キャッシュ優先、なければネットワーク」
+  // HTML ページ (/) はネットワーク優先（常に最新UIシェルを取得し、オフライン時のみキャッシュ）
+  const acceptHeader = request.headers.get("accept") || "";
+  if (request.mode === "navigate" || acceptHeader.includes("text/html")) {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response && response.status === 200 && response.type === "basic") {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+          }
+          return response;
+        })
+        .catch(() => caches.match(request).then((c) => c || caches.match("/")))
+    );
+    return;
+  }
+
+  // CSS / JS などの静的アセットはキャッシュ優先、なければネットワーク
   event.respondWith(
     caches.match(request).then((cached) => {
       if (cached) return cached;
       return fetch(request).then((response) => {
-        // 正常なレスポンスをキャッシュに保存してから返す
         if (response && response.status === 200 && response.type === "basic") {
           const clone = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
         }
         return response;
-      }).catch(() => {
-        // オフラインで HTML が取れない場合はキャッシュ済みトップページを返す
-        if (request.headers.get("accept").includes("text/html")) {
-          return caches.match("/");
-        }
       });
     })
   );

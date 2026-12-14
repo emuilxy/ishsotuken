@@ -13,6 +13,7 @@ def follow_user(follower_id, following_id):
         return True
     except INTEGRITY_ERRORS:
         # UNIQUE制約違反（すでにフォロー済み）
+        conn.rollback()
         return False
     finally:
         conn.close()

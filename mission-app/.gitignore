@@ -3,6 +3,8 @@
 
 # SQLite データベース
 *.db
+*.db-shm
+*.db-wal
 
 # Python キャッシュ
 __pycache__/

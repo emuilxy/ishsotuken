@@ -8,6 +8,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 _api_key = os.getenv("GEMINI_API_KEY")
+_client = genai.Client(api_key=_api_key) if _api_key else None
 
 # 利用可能なモデルを優先順に試す（混雑・廃止に備えた複数候補）
 # 環境変数 GEMINI_MODEL で先頭モデルを上書き可能
@@ -116,11 +117,11 @@ def generate_mission(goal_title: str, goal_description: str = "", recent_mission
     desc_part = f"\n詳細：{safe_desc}" if safe_desc else ""
     contents  = f"目標：{safe_title}{desc_part}{history_part}"
 
-    client = genai.Client(api_key=_api_key)
+    client = _client or genai.Client(api_key=_api_key)
 
     for model in _MODELS:
         try:
-            text = _call_with_timeout(client, model, contents, system_instruction, timeout_sec=10)
+            text = _call_with_timeout(client, model, contents, system_instruction, timeout_sec=8)
             if not text:
                 continue
 

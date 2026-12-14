@@ -2,6 +2,7 @@ import os
 import sqlite3
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
+from flask import g, has_app_context
 
 try:
     import psycopg
@@ -103,8 +104,35 @@ class _PostgresConnectionWrapper:
         self._conn.close()
 
 
-def get_db():
-    """データベース接続を返す。DATABASE_URL があれば PostgreSQL、なければ SQLite を使う。"""
+class _RequestScopedConnection:
+    """リクエスト内で DB コネクションを再利用するプロキシ。
+    モデル関数の conn.close() を無視し、リクエスト終了時 (close_db) に1度だけ閉じる。
+    """
+
+    def __init__(self, real_conn):
+        self._real_conn = real_conn
+
+    def cursor(self):
+        return self._real_conn.cursor()
+
+    def execute(self, sql, params=()):
+        return self._real_conn.execute(sql, params)
+
+    def commit(self):
+        self._real_conn.commit()
+
+    def rollback(self):
+        self._real_conn.rollback()
+
+    def close(self):
+        pass
+
+    def real_close(self):
+        self._real_conn.close()
+
+
+def _create_raw_connection():
+    """生の DB 接続（SQLite または PostgreSQL ラッパー）を新規生成する。"""
     if IS_POSTGRES:
         if psycopg is None:
             raise RuntimeError("PostgreSQL に接続するには psycopg パッケージが必要です。")
@@ -118,6 +146,27 @@ def get_db():
     conn.row_factory = sqlite3.Row  # 辞書のようにカラム名でアクセスできる
     conn.execute("PRAGMA foreign_keys = ON")  # 外部キー制約を有効化
     return conn
+
+
+def get_db():
+    """データベース接続を返す。
+    Flask コンテキスト内ではリクエストごとに 1 接続を共有し、外部 DB 接続コストを削減する。
+    """
+    if has_app_context():
+        shared = getattr(g, "_shared_db_conn", None)
+        if shared is None:
+            shared = _RequestScopedConnection(_create_raw_connection())
+            g._shared_db_conn = shared
+        return shared
+
+    return _create_raw_connection()
+
+
+def close_db(e=None):
+    """リクエスト終了時 (teardown_appcontext) に共有 DB 接続を確実に閉じる。"""
+    shared = g.pop("_shared_db_conn", None)
+    if shared is not None:
+        shared.real_close()
 
 
 def insert_returning_id(conn, sql, params=()):

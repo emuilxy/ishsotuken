@@ -1,6 +1,7 @@
+from concurrent.futures import ThreadPoolExecutor
 from flask import Blueprint, jsonify, session, request
 from routes import login_required
-from database import INTEGRITY_ERRORS, today_jst
+from database import INTEGRITY_ERRORS, get_db, today_jst
 from models.mission import (
     get_today_missions,
     get_mission_by_id,
@@ -36,17 +37,34 @@ def today():
 
     # ユーザーの全目標を取得し、今日分が未生成の目標があれば直近履歴を参照して自動生成
     user_goals = get_goals_by_user(user_id)
+    missing_goals = [g for g in user_goals if g["id"] not in existing_goal_ids]
     new_generated = False
-    for goal in user_goals:
-        if goal["id"] not in existing_goal_ids:
-            recent  = get_recent_missions_by_goal(goal["id"], user_id, limit=5)
-            content = generate_mission(goal["title"], goal["description"] or "", recent_missions=recent)
+
+    if missing_goals:
+        # 各目標の直近履歴を先にメインスレッドで取得（DB接続共有のため）
+        tasks = [
+            (g, get_recent_missions_by_goal(g["id"], user_id, limit=5))
+            for g in missing_goals
+        ]
+        if len(tasks) == 1:
+            g, recent = tasks[0]
+            generated_pairs = [(g, generate_mission(g["title"], g["description"] or "", recent_missions=recent))]
+        else:
+            # 複数目標がある場合は並列に AI 生成して待ち時間を短縮
+            with ThreadPoolExecutor(max_workers=min(4, len(tasks))) as executor:
+                futures = [
+                    (g, executor.submit(generate_mission, g["title"], g["description"] or "", recent))
+                    for g, recent in tasks
+                ]
+                generated_pairs = [(g, f.result()) for g, f in futures]
+
+        for goal, content in generated_pairs:
             try:
                 create_mission(goal["id"], user_id, content)
                 new_generated = True
             except INTEGRITY_ERRORS:
                 # 並行リクエストにより既に今日分が作成されていた場合はスキップ
-                pass
+                get_db().rollback()
 
     # 新規生成があった場合は最新の一覧を再取得
     if new_generated:

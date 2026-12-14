@@ -4,5 +4,7 @@ __pycache__/
 *.pyc
 .env
 *.db
+*.db-shm
+*.db-wal
 *.sqlite3
 instance/

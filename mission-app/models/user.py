@@ -15,7 +15,8 @@ def create_user(username, email, password):
         conn.commit()
         return user_id
     except INTEGRITY_ERRORS:
-        # メールアドレス重複など
+        # メールアドレス重複など（PostgreSQL トランザクション状態回復のため rollback）
+        conn.rollback()
         return None
     finally:
         conn.close()

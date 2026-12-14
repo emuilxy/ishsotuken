@@ -4,7 +4,7 @@ from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from werkzeug.middleware.proxy_fix import ProxyFix
 from dotenv import load_dotenv
-from database import init_db
+from database import init_db, close_db
 from models.post import get_uploaded_image
 from routes.auth import auth_bp
 from routes.goals import goals_bp
@@ -72,6 +72,9 @@ def create_app():
     # データベースのテーブルを初期化する（存在しなければ作成）
     with app.app_context():
         init_db()
+
+    # リクエスト終了時に共有DB接続を閉じる
+    app.teardown_appcontext(close_db)
 
     # API リクエストに X-Requested-With ヘッダがあるか検証（CSRF対策）
     # /auth/* と静的ファイルは除外する
