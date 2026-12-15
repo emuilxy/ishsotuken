@@ -97,12 +97,8 @@ function renderMissionCard(m) {
       <div class="mission-goal-label">目標：${escapeHtml(m.goal_title)}</div>
       <div class="mission-content">${escapeHtml(m.content)}</div>
       ${completed
-        ? `<div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        ? `<div style="display:flex; gap:8px; align-items:center;">
              <span style="color:var(--color-success); font-weight:600;">✅ 達成済み</span>
-             <button class="btn btn-outline share-btn" style="width:auto; padding:6px 14px; font-size:0.8rem;"
-               data-id="${m.id}" data-content="${escapeHtml(m.content)}">
-               📤 共有する
-             </button>
            </div>`
         : `<div style="display:flex; gap:8px; flex-wrap:wrap;">
              <button class="btn btn-primary complete-btn" style="flex:1;" data-id="${m.id}">
@@ -123,13 +119,6 @@ function attachMissionEvents() {
   // 達成ボタン
   document.querySelectorAll(".complete-btn").forEach((btn) => {
     btn.addEventListener("click", () => handleComplete(Number(btn.dataset.id)));
-  });
-
-  // 共有ボタン
-  document.querySelectorAll(".share-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      renderPostForm(Number(btn.dataset.id), btn.dataset.content);
-    });
   });
 
   // 再生成ボタン

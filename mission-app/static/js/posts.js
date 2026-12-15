@@ -152,7 +152,7 @@ async function handleReact(postId) {
 // ===== 投稿作成フォーム =====
 /**
  * 投稿作成フォームを #app に表示する。
- * ホーム画面の「共有する」ボタンから呼ばれる。
+ * ホーム画面で「達成した！」ボタンを押したときに呼ばれる。
  * @param {number} missionId
  * @param {string} missionContent
  */
