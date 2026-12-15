@@ -160,10 +160,10 @@ function showNav(show) {
   }
 }
 
-// PWA の Service Worker を登録する
+// PWA の Service Worker を登録する（updateViaCache: "none" で常に最新SWを確認）
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("/sw.js").catch((err) => {
+    navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).catch((err) => {
       console.warn("Service Worker 登録失敗:", err);
     });
   });

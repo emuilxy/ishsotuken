@@ -7,20 +7,12 @@
  *   - API リクエスト (/auth, /goals, /missions, /posts) はキャッシュしない。
  */
 
-const CACHE_NAME = "steply-app-v5";
+const CACHE_NAME = "steply-app-v6";
 
 // インストール時にキャッシュするファイル（アプリシェル）
 const APP_SHELL = [
   "/",
   "/static/index.html",
-  "/static/css/style.css",
-  "/static/js/app.js",
-  "/static/js/auth.js",
-  "/static/js/goals.js",
-  "/static/js/missions.js",
-  "/static/js/history.js",
-  "/static/js/posts.js",
-  "/static/js/follow.js",
   "/static/manifest.json",
 ];
 
@@ -62,9 +54,14 @@ self.addEventListener("fetch", (event) => {
     return; // デフォルトのネットワークリクエストに任せる
   }
 
-  // HTML ページ (/) はネットワーク優先（常に最新UIシェルを取得し、オフライン時のみキャッシュ）
+  // HTML・CSS・JS はネットワーク優先（常に最新版を取得し、オフライン時のみキャッシュ）
   const acceptHeader = request.headers.get("accept") || "";
-  if (request.mode === "navigate" || acceptHeader.includes("text/html")) {
+  if (
+    request.mode === "navigate" ||
+    acceptHeader.includes("text/html") ||
+    url.pathname.endsWith(".js") ||
+    url.pathname.endsWith(".css")
+  ) {
     event.respondWith(
       fetch(request)
         .then((response) => {
@@ -74,12 +71,12 @@ self.addEventListener("fetch", (event) => {
           }
           return response;
         })
-        .catch(() => caches.match(request).then((c) => c || caches.match("/")))
+        .catch(() => caches.match(request).then((c) => c || (acceptHeader.includes("text/html") ? caches.match("/") : undefined)))
     );
     return;
   }
 
-  // CSS / JS などの静的アセットはキャッシュ優先、なければネットワーク
+  // 画像・アイコン等はキャッシュ優先、なければネットワーク
   event.respondWith(
     caches.match(request).then((cached) => {
       if (cached) return cached;
