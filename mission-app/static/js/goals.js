@@ -22,6 +22,9 @@ function renderGoals() {
           <label for="goal-desc">詳細（任意）</label>
           <textarea id="goal-desc" placeholder="例：TOEICで700点を目指したい" maxlength="200"></textarea>
         </div>
+        <div class="card-sub" style="font-size:0.78rem; margin-bottom:8px;">
+          ※ 進行中の目標は最大10件まで登録できます。入力した目標および直近の履歴はミッション生成のため Google Gemini API へ送信されます。
+        </div>
         <div id="goal-error" class="error-msg"></div>
         <button class="btn btn-primary" id="add-goal-btn">登録してミッションを生成 🤖</button>
       </div>

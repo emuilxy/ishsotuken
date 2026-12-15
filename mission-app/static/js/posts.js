@@ -156,7 +156,9 @@ async function handleReact(postId) {
  * @param {number} missionId
  * @param {string} missionContent
  */
-function renderPostForm(missionId, missionContent) {
+function renderPostForm(missionId, missionContent, backPage = "home") {
+  App.currentPage = "post-form";
+  const backLabel = backPage === "history" ? "共有せずに履歴へ戻る" : "共有せずにホームへ戻る";
   document.getElementById("app").innerHTML = `
     <div class="page">
       <div class="page-header">
@@ -171,23 +173,26 @@ function renderPostForm(missionId, missionContent) {
 
       <div class="card">
         <div class="form-group">
-          <label for="post-comment">コメント（任意）</label>
+          <label for="post-comment">コメント（任意・200文字以内）</label>
           <textarea id="post-comment" placeholder="感想やひとことを書こう..." maxlength="200"></textarea>
         </div>
         <div class="form-group">
-          <label for="post-image">画像（任意）</label>
+          <label for="post-image">画像（任意・8MB以内 / アニメ画像は静止画化されます）</label>
           <input type="file" id="post-image" accept="image/*" />
           <div id="image-preview" style="margin-top:8px;"></div>
         </div>
+        <div class="card-sub" style="font-size:0.78rem; margin-bottom:8px;">
+          ※ 投稿すると目標タイトル・達成ミッション・コメント・添付画像が全ログインユーザーの「みんな」フィードに公開されます。
+        </div>
         <div id="post-error" class="error-msg"></div>
         <button class="btn btn-primary" id="post-btn">投稿する 🌟</button>
-        <button class="btn btn-outline mt-8" id="skip-share-btn">共有せずにホームへ戻る</button>
+        <button class="btn btn-outline mt-8" id="skip-share-btn">${backLabel}</button>
       </div>
     </div>
   `;
 
-  document.getElementById("back-btn").addEventListener("click", () => navigate("home"));
-  document.getElementById("skip-share-btn").addEventListener("click", () => navigate("home"));
+  document.getElementById("back-btn").addEventListener("click", () => navigate(backPage));
+  document.getElementById("skip-share-btn").addEventListener("click", () => navigate(backPage));
   document.getElementById("post-btn").addEventListener("click", () => handleCreatePost(missionId));
 
   // 画像選択時にプレビューを表示する

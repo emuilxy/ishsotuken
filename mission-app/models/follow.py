@@ -1,20 +1,24 @@
-from database import get_db, INTEGRITY_ERRORS
+from database import get_db, now_jst_str, IS_POSTGRES
+
+
+def _escape_like(term: str) -> str:
+    """SQL LIKE 句のワイルドカード文字 (\\, %, _) をエスケープする。"""
+    return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
 def follow_user(follower_id, following_id):
-    """フォローする。すでにフォロー済みなら何もしない。"""
+    """フォローする。すでにフォロー済みなら冪等に成功扱いとする（UNIQUE違反500防止）。"""
     conn = get_db()
     try:
-        conn.execute(
-            "INSERT INTO follows (follower_id, following_id) VALUES (?, ?)",
-            (follower_id, following_id),
+        sql = (
+            "INSERT INTO follows (follower_id, following_id, created_at) VALUES (?, ?, ?) "
+            "ON CONFLICT (follower_id, following_id) DO NOTHING"
+            if IS_POSTGRES
+            else "INSERT OR IGNORE INTO follows (follower_id, following_id, created_at) VALUES (?, ?, ?)"
         )
+        cur = conn.execute(sql, (follower_id, following_id, now_jst_str()))
         conn.commit()
-        return True
-    except INTEGRITY_ERRORS:
-        # UNIQUE制約違反（すでにフォロー済み）
-        conn.rollback()
-        return False
+        return cur.rowcount > 0
     finally:
         conn.close()
 
@@ -70,9 +74,10 @@ def get_following_list(user_id):
 
 
 def search_users(query, current_user_id):
-    """ユーザー名でユーザーを検索する。自分自身は除外する。
+    """ユーザー名でユーザーを検索する（ワイルドカードエスケープ適用・自分自身は除外）。
     is_following の判定も 1 クエリで行う。
     """
+    escaped = _escape_like(query)
     conn = get_db()
     rows = conn.execute(
         """
@@ -84,11 +89,11 @@ def search_users(query, current_user_id):
                 WHERE f.follower_id = ? AND f.following_id = u.id
             ) AS is_following
         FROM users u
-        WHERE u.username LIKE ? AND u.id != ?
+        WHERE u.username LIKE ? ESCAPE '\\' AND u.id != ?
         ORDER BY u.username
         LIMIT 20
         """,
-        (current_user_id, f"%{query}%", current_user_id),
+        (current_user_id, f"%{escaped}%", current_user_id),
     ).fetchall()
     conn.close()
     return rows

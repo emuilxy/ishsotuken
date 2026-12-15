@@ -1,17 +1,66 @@
-from database import get_db, insert_returning_id
+from database import get_db, insert_returning_id, now_jst_str, today_jst, IS_POSTGRES
+
+
+def has_post_for_mission(mission_id) -> bool:
+    """指定ミッションに対してすでに共有投稿が存在するか返す（1ミッション1投稿制約）。"""
+    conn = get_db()
+    row = conn.execute(
+        "SELECT id FROM posts WHERE mission_id = ?",
+        (mission_id,),
+    ).fetchone()
+    conn.close()
+    return row is not None
+
+
+def count_user_posts_today(user_id) -> int:
+    """本日（JST）のユーザーの投稿数を返す（容量・スパム保護用）。"""
+    today_prefix = today_jst().isoformat()
+    conn = get_db()
+    row = conn.execute(
+        "SELECT COUNT(*) AS cnt FROM posts WHERE user_id = ? AND CAST(created_at AS TEXT) LIKE ?",
+        (user_id, f"{today_prefix}%"),
+    ).fetchone()
+    conn.close()
+    return int(row["cnt"]) if row else 0
 
 
 def create_post(user_id, mission_id, comment="", image_path=None):
     """達成投稿を作成する。成功したらpost_idを返す。"""
+    return create_post_with_image(user_id, mission_id, comment=comment, image_path=image_path)
+
+
+def create_post_with_image(
+    user_id,
+    mission_id,
+    comment="",
+    image_path=None,
+    image_filename=None,
+    image_content_type=None,
+    image_bytes=None,
+):
+    """投稿レコードと（画像がある場合は）uploaded_images レコードを単一トランザクションで保存する。
+    途中失敗時に孤児画像が DB に残らないよう保証し、post_id FKs で CASCADE 削除も連動させる。
+    """
+    now_str = now_jst_str()
     conn = get_db()
-    post_id = insert_returning_id(
-        conn,
-        "INSERT INTO posts (user_id, mission_id, comment, image_path) VALUES (?, ?, ?, ?)",
-        (user_id, mission_id, comment, image_path),
-    )
-    conn.commit()
-    conn.close()
-    return post_id
+    try:
+        post_id = insert_returning_id(
+            conn,
+            "INSERT INTO posts (user_id, mission_id, comment, image_path, created_at) VALUES (?, ?, ?, ?, ?)",
+            (user_id, mission_id, comment, image_path, now_str),
+        )
+        if image_filename and image_content_type and image_bytes is not None:
+            conn.execute(
+                "INSERT INTO uploaded_images (filename, content_type, data, post_id, created_at) VALUES (?, ?, ?, ?, ?)",
+                (image_filename, image_content_type, image_bytes, post_id, now_str),
+            )
+        conn.commit()
+        return post_id
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
 
 
 def get_all_posts(current_user_id=None):
@@ -64,7 +113,7 @@ def get_post_by_id(post_id):
 
 
 def toggle_reaction(post_id, user_id):
-    """リアクションをトグルする。すでにあれば削除、なければ追加（アトミック操作）。"""
+    """リアクションをトグルする。並行リクエスト時も UNIQUE 違反 500 にならないよう安全に処理する。"""
     conn = get_db()
     try:
         cursor = conn.cursor()
@@ -75,18 +124,25 @@ def toggle_reaction(post_id, user_id):
         if cursor.rowcount > 0:
             reacted = False
         else:
-            cursor.execute(
-                "INSERT INTO reactions (post_id, user_id) VALUES (?, ?)",
-                (post_id, user_id),
+            insert_sql = (
+                "INSERT INTO reactions (post_id, user_id, created_at) VALUES (?, ?, ?) "
+                "ON CONFLICT (post_id, user_id) DO NOTHING"
+                if IS_POSTGRES
+                else "INSERT OR IGNORE INTO reactions (post_id, user_id, created_at) VALUES (?, ?, ?)"
             )
+            cursor.execute(insert_sql, (post_id, user_id, now_jst_str()))
             reacted = True
 
         cursor.execute(
-            "SELECT COUNT(*) AS cnt FROM reactions WHERE post_id = ?", (post_id,)
+            "SELECT COUNT(*) AS cnt FROM reactions WHERE post_id = ?",
+            (post_id,),
         )
         count = cursor.fetchone()["cnt"]
         conn.commit()
         return {"reacted": reacted, "count": count}
+    except Exception:
+        conn.rollback()
+        raise
     finally:
         conn.close()
 
@@ -104,9 +160,7 @@ def has_reacted(post_id, user_id):
 
 def get_posts_by_following(user_id, following_ids):
     """フォロー中のユーザー（自分含む）の投稿を新しい順で取得する。"""
-    # 自分の投稿も含める
     ids = following_ids + [user_id]
-    # SQLite の IN句 用にプレースホルダーを動的に作る
     placeholders = ",".join("?" * len(ids))
     conn = get_db()
     posts = conn.execute(
@@ -131,12 +185,12 @@ def get_posts_by_following(user_id, following_ids):
     return posts
 
 
-def save_uploaded_image(filename, content_type, data):
+def save_uploaded_image(filename, content_type, data, post_id=None):
     """アップロードされた画像バイナリをDBに永続保存する。"""
     conn = get_db()
     conn.execute(
-        "INSERT INTO uploaded_images (filename, content_type, data) VALUES (?, ?, ?)",
-        (filename, content_type, data),
+        "INSERT INTO uploaded_images (filename, content_type, data, post_id, created_at) VALUES (?, ?, ?, ?, ?)",
+        (filename, content_type, data, post_id, now_jst_str()),
     )
     conn.commit()
     conn.close()
@@ -156,7 +210,7 @@ def get_uploaded_image(filename):
 
 
 def delete_post(post_id, user_id):
-    """自分の投稿を削除する。画像がある場合は uploaded_images からも削除する。
+    """自分の投稿を削除する。画像がある場合は uploaded_images からも確実に削除する。
     成功時は元の image_path (または "") を返し、失敗時は None を返す。
     """
     conn = get_db()
@@ -169,21 +223,22 @@ def delete_post(post_id, user_id):
             return None
 
         image_path = row["image_path"]
+        if image_path:
+            filename = image_path.split("/")[-1]
+            conn.execute("DELETE FROM uploaded_images WHERE filename = ?", (filename,))
+
         cursor = conn.execute(
             "DELETE FROM posts WHERE id = ? AND user_id = ?",
             (post_id, user_id),
         )
         if cursor.rowcount == 0:
+            conn.rollback()
             return None
-
-        if image_path:
-            filename = image_path.split("/")[-1]
-            conn.execute(
-                "DELETE FROM uploaded_images WHERE filename = ?",
-                (filename,),
-            )
 
         conn.commit()
         return image_path or ""
+    except Exception:
+        conn.rollback()
+        raise
     finally:
         conn.close()

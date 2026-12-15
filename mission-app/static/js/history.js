@@ -76,17 +76,32 @@ async function loadHistory() {
       📅 ${date}（${ms.length}件）
     </div>
     ${ms.map((m) => `
-      <div class="card mission-card completed">
+      <div class="card mission-card completed" id="history-mission-${m.id}">
         <div class="mission-goal-label">目標：${escapeHtml(m.goal_title)}</div>
         <div class="mission-content">${escapeHtml(m.content)}</div>
-        <div class="card-sub" style="margin-top:6px;">
-          ✅ ${m.completed_at ? m.completed_at.slice(11, 16) + " に達成" : "達成済み"}
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px;">
+          <div class="card-sub">
+            ✅ ${m.completed_at ? m.completed_at.slice(11, 16) + " に達成" : "達成済み"}
+          </div>
+          ${m.has_post
+            ? `<span class="card-sub" style="font-size:0.8rem;">🌟 共有済み</span>`
+            : `<button class="btn btn-outline btn-sm history-share-btn" data-id="${m.id}">📤 共有</button>`
+          }
         </div>
       </div>
     `).join("")}
   `).join("");
 
   listEl.innerHTML = summary + calendarContainer + items;
+  listEl.querySelectorAll(".history-share-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const mid = Number(btn.dataset.id);
+      const found = historyMissionsCache.find((x) => x.id === mid);
+      if (found) {
+        renderPostForm(mid, found.content, "history");
+      }
+    });
+  });
   renderCalendarCard();
 }
 

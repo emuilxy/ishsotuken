@@ -14,7 +14,7 @@ function renderFollow() {
       <div class="card">
         <div class="card-title">ユーザーを検索する</div>
         <div style="display:flex; gap:8px; margin-top:8px;">
-          <input type="text" id="search-input" placeholder="ユーザー名を入力..."
+          <input type="text" id="search-input" placeholder="ユーザー名を入力..." maxlength="30"
             style="flex:1; padding:10px 12px; border:1.5px solid var(--color-border);
                    border-radius:8px; font-size:1rem;" />
           <button class="btn btn-primary" id="search-btn"
@@ -29,6 +29,7 @@ function renderFollow() {
     </div>
   `;
 
+  document.getElementById("back-btn").addEventListener("click", () => navigate("profile"));
   document.getElementById("search-btn").addEventListener("click", handleSearch);
   document.getElementById("search-input").addEventListener("keydown", (e) => {
     if (e.key === "Enter") handleSearch();

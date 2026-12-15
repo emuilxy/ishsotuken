@@ -1,72 +1,79 @@
-<mxGraphModel dx="1200" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1169" pageHeight="900" background="#ffffff">
+<mxGraphModel dx="1200" dy="950" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1169" pageHeight="960" background="#ffffff">
   <root>
     <mxCell id="0" />
     <mxCell id="1" parent="0" />
 
     <mxCell id="boundary" value="Steply (習慣化支援システム)" style="swimlane;startSize=30;fillColor=#f8f9fe;strokeColor=#6c8ebf;fontStyle=1;fontSize=14;fontColor=#333333;html=1;container=1;collapsible=0;pointerEvents=0;" vertex="1" parent="1">
-      <mxGeometry x="190" y="30" width="640" height="770" as="geometry" />
+      <mxGeometry x="190" y="25" width="650" height="845" as="geometry" />
     </mxCell>
 
     <mxCell id="actor_user" value="&lt;b&gt;ユーザー&lt;/b&gt;&lt;br&gt;(習慣化実践者)" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#333333;" vertex="1" parent="1">
-      <mxGeometry x="40" y="360" width="60" height="110" as="geometry" />
+      <mxGeometry x="40" y="390" width="60" height="110" as="geometry" />
     </mxCell>
 
     <mxCell id="actor_gemini" value="&lt;b&gt;Google Gemini API&lt;/b&gt;&lt;br&gt;(外部AIサービス)" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=#e1d5e7;strokeColor=#9673a6;fontColor=#333333;" vertex="1" parent="1">
-      <mxGeometry x="890" y="210" width="60" height="110" as="geometry" />
+      <mxGeometry x="900" y="215" width="60" height="110" as="geometry" />
     </mxCell>
 
-    <mxCell id="uc_auth" value="アカウント登録・ログイン" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;fontColor=#333333;" vertex="1" parent="1">
-      <mxGeometry x="220" y="75" width="240" height="45" as="geometry" />
+    <mxCell id="uc_auth" value="アカウント登録・ログイン・退会" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;fontColor=#333333;" vertex="1" parent="1">
+      <mxGeometry x="220" y="70" width="245" height="45" as="geometry" />
     </mxCell>
 
-    <mxCell id="uc_goal" value="目標を登録・編集・アーカイブ/削除する" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;fontColor=#333333;" vertex="1" parent="1">
-      <mxGeometry x="220" y="135" width="240" height="50" as="geometry" />
+    <mxCell id="uc_goal_add" value="目標を新規登録する" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;fontColor=#333333;" vertex="1" parent="1">
+      <mxGeometry x="220" y="130" width="245" height="45" as="geometry" />
+    </mxCell>
+
+    <mxCell id="uc_goal_mng" value="目標を編集・アーカイブ・削除する" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;fontColor=#333333;" vertex="1" parent="1">
+      <mxGeometry x="220" y="190" width="245" height="45" as="geometry" />
     </mxCell>
 
     <mxCell id="uc_view_today" value="今日のミッションを確認する" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;fontColor=#333333;" vertex="1" parent="1">
-      <mxGeometry x="220" y="200" width="240" height="45" as="geometry" />
+      <mxGeometry x="220" y="250" width="245" height="45" as="geometry" />
     </mxCell>
 
     <mxCell id="uc_complete" value="ミッションを達成完了する" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;fontColor=#333333;" vertex="1" parent="1">
-      <mxGeometry x="220" y="260" width="240" height="45" as="geometry" />
+      <mxGeometry x="220" y="310" width="245" height="45" as="geometry" />
     </mxCell>
 
     <mxCell id="uc_regen" value="ミッションを再生成・簡単化する" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;fontColor=#333333;" vertex="1" parent="1">
-      <mxGeometry x="220" y="320" width="240" height="50" as="geometry" />
+      <mxGeometry x="220" y="370" width="245" height="45" as="geometry" />
     </mxCell>
 
     <mxCell id="uc_edit_mission" value="ミッションを手動編集する" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;fontColor=#333333;" vertex="1" parent="1">
-      <mxGeometry x="220" y="385" width="240" height="45" as="geometry" />
+      <mxGeometry x="220" y="430" width="245" height="45" as="geometry" />
     </mxCell>
 
     <mxCell id="uc_history" value="達成履歴・カレンダー・連続日数を閲覧する" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;fontColor=#333333;" vertex="1" parent="1">
-      <mxGeometry x="220" y="450" width="240" height="50" as="geometry" />
+      <mxGeometry x="220" y="495" width="245" height="50" as="geometry" />
     </mxCell>
 
     <mxCell id="uc_post" value="達成記録をフィードに投稿・削除する" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;fontColor=#333333;" vertex="1" parent="1">
-      <mxGeometry x="220" y="520" width="240" height="50" as="geometry" />
+      <mxGeometry x="220" y="565" width="245" height="50" as="geometry" />
     </mxCell>
 
     <mxCell id="uc_feed" value="みんなの投稿を閲覧する" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;fontColor=#333333;" vertex="1" parent="1">
-      <mxGeometry x="220" y="590" width="240" height="45" as="geometry" />
+      <mxGeometry x="220" y="635" width="245" height="45" as="geometry" />
     </mxCell>
 
     <mxCell id="uc_react" value="投稿にリアクションする" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;fontColor=#333333;" vertex="1" parent="1">
-      <mxGeometry x="220" y="655" width="240" height="45" as="geometry" />
+      <mxGeometry x="220" y="700" width="245" height="45" as="geometry" />
     </mxCell>
 
-    <mxCell id="uc_ai_gen" value="&lt;b&gt;AIミッションを自動生成する&lt;/b&gt;&lt;br&gt;(初回・日次自動・再生成/簡単化)" style="ellipse;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=12;fontColor=#333333;" vertex="1" parent="1">
-      <mxGeometry x="545" y="210" width="250" height="70" as="geometry" />
+    <mxCell id="uc_ai_gen" value="&lt;b&gt;AIミッションを自動生成する&lt;/b&gt;&lt;br&gt;(初回登録・日次自動・再生成/簡単化)" style="ellipse;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=12;fontColor=#333333;" vertex="1" parent="1">
+      <mxGeometry x="550" y="230" width="255" height="70" as="geometry" />
     </mxCell>
 
     <mxCell id="uc_follow" value="ユーザーを検索・フォローする" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;fontColor=#333333;" vertex="1" parent="1">
-      <mxGeometry x="545" y="620" width="250" height="50" as="geometry" />
+      <mxGeometry x="550" y="680" width="255" height="50" as="geometry" />
     </mxCell>
 
     <mxCell id="e_u_auth" edge="1" parent="1" source="actor_user" target="uc_auth" style="endArrow=none;html=1;strokeColor=#4d4d4d;">
       <mxGeometry relative="1" as="geometry" />
     </mxCell>
-    <mxCell id="e_u_goal" edge="1" parent="1" source="actor_user" target="uc_goal" style="endArrow=none;html=1;strokeColor=#4d4d4d;">
+    <mxCell id="e_u_goal_add" edge="1" parent="1" source="actor_user" target="uc_goal_add" style="endArrow=none;html=1;strokeColor=#4d4d4d;">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+    <mxCell id="e_u_goal_mng" edge="1" parent="1" source="actor_user" target="uc_goal_mng" style="endArrow=none;html=1;strokeColor=#4d4d4d;">
       <mxGeometry relative="1" as="geometry" />
     </mxCell>
     <mxCell id="e_u_view" edge="1" parent="1" source="actor_user" target="uc_view_today" style="endArrow=none;html=1;strokeColor=#4d4d4d;">
@@ -97,7 +104,7 @@
       <mxGeometry relative="1" as="geometry" />
     </mxCell>
 
-    <mxCell id="e_inc_goal" value="&amp;laquo;include&amp;raquo;" edge="1" parent="1" source="uc_goal" target="uc_ai_gen" style="dashed=1;endArrow=open;endSize=8;html=1;strokeColor=#7e57c2;fontColor=#5e35b1;fontSize=10;">
+    <mxCell id="e_inc_goal" value="&amp;laquo;include&amp;raquo;" edge="1" parent="1" source="uc_goal_add" target="uc_ai_gen" style="dashed=1;endArrow=open;endSize=8;html=1;strokeColor=#7e57c2;fontColor=#5e35b1;fontSize=10;">
       <mxGeometry relative="1" as="geometry" />
     </mxCell>
     <mxCell id="e_inc_view" value="&amp;laquo;include&amp;raquo;" edge="1" parent="1" source="uc_view_today" target="uc_ai_gen" style="dashed=1;endArrow=open;endSize=8;html=1;strokeColor=#7e57c2;fontColor=#5e35b1;fontSize=10;">
@@ -108,6 +115,9 @@
     </mxCell>
 
     <mxCell id="e_ext_post" value="&amp;laquo;extend&amp;raquo;" edge="1" parent="1" source="uc_post" target="uc_complete" style="dashed=1;endArrow=open;endSize=8;html=1;strokeColor=#e91e63;fontColor=#c2185b;fontSize=10;">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+    <mxCell id="e_ext_post_hist" value="&amp;laquo;extend&amp;raquo;" edge="1" parent="1" source="uc_post" target="uc_history" style="dashed=1;endArrow=open;endSize=8;html=1;strokeColor=#e91e63;fontColor=#c2185b;fontSize=10;">
       <mxGeometry relative="1" as="geometry" />
     </mxCell>
 

@@ -271,6 +271,7 @@ def init_db():
             following_id INTEGER   NOT NULL,
             created_at   {dt_type} DEFAULT {dt_default},
             UNIQUE (follower_id, following_id),
+            CHECK (follower_id != following_id),
             FOREIGN KEY (follower_id)  REFERENCES users(id) ON DELETE CASCADE,
             FOREIGN KEY (following_id) REFERENCES users(id) ON DELETE CASCADE
         )
@@ -279,30 +280,57 @@ def init_db():
     # アップロード画像永続化テーブル（Render 無料プランのディスク消去対策）
     cursor.execute(f"""
         CREATE TABLE IF NOT EXISTS uploaded_images (
-            filename     TEXT      PRIMARY KEY,
-            content_type TEXT      NOT NULL,
+            filename     TEXT        PRIMARY KEY,
+            content_type TEXT        NOT NULL,
             data         {blob_type} NOT NULL,
-            created_at   {dt_type} DEFAULT {dt_default}
+            post_id      INTEGER,
+            created_at   {dt_type}   DEFAULT {dt_default},
+            FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE
         )
     """)
 
-    # 既存テーブルへの安全マイグレーション（is_archived カラム追加）
+    # AI 利用回数管理テーブル（スピンダウン・Cookie破棄に耐えるDB永続レート制限）
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS ai_usage (
+            user_id     INTEGER NOT NULL,
+            date        DATE    NOT NULL,
+            regen_count INTEGER NOT NULL DEFAULT 0,
+            gen_count   INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (user_id, date),
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        )
+    """)
+
+    # 既存テーブルへの安全マイグレーション（is_archived, uploaded_images.post_id）
     if IS_POSTGRES:
         cursor.execute(
             "ALTER TABLE goals ADD COLUMN IF NOT EXISTS is_archived INTEGER NOT NULL DEFAULT 0"
         )
+        cursor.execute(
+            "ALTER TABLE uploaded_images ADD COLUMN IF NOT EXISTS post_id INTEGER REFERENCES posts(id) ON DELETE CASCADE"
+        )
     else:
-        existing_cols = {row["name"] for row in cursor.execute("PRAGMA table_info(goals)").fetchall()}
-        if "is_archived" not in existing_cols:
+        goal_cols = {row["name"] for row in cursor.execute("PRAGMA table_info(goals)").fetchall()}
+        if "is_archived" not in goal_cols:
             cursor.execute("ALTER TABLE goals ADD COLUMN is_archived INTEGER NOT NULL DEFAULT 0")
 
-    # パフォーマンス改善用インデックス
+        img_cols = {row["name"] for row in cursor.execute("PRAGMA table_info(uploaded_images)").fetchall()}
+        if "post_id" not in img_cols:
+            cursor.execute("ALTER TABLE uploaded_images ADD COLUMN post_id INTEGER REFERENCES posts(id) ON DELETE CASCADE")
+
+    # 旧重複インデックスの整理とパフォーマンス・FK削除用インデックス作成
+    cursor.execute("DROP INDEX IF EXISTS idx_reactions_post")
+    cursor.execute("DROP INDEX IF EXISTS idx_follows_follower")
+
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_missions_user_date ON missions(user_id, date)")
-    cursor.execute("CREATE INDEX IF NOT EXISTS idx_missions_completed ON missions(user_id, is_completed)")
-    cursor.execute("CREATE INDEX IF NOT EXISTS idx_goals_user ON goals(user_id)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_missions_completed ON missions(user_id, is_completed, completed_at)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_goals_user ON goals(user_id, is_archived)")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_posts_user ON posts(user_id)")
-    cursor.execute("CREATE INDEX IF NOT EXISTS idx_reactions_post ON reactions(post_id)")
-    cursor.execute("CREATE INDEX IF NOT EXISTS idx_follows_follower ON follows(follower_id)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_posts_created_at ON posts(created_at DESC)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_posts_mission ON posts(mission_id)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_reactions_user ON reactions(user_id)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_follows_following ON follows(following_id)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_uploaded_images_post ON uploaded_images(post_id)")
 
     conn.commit()
     conn.close()

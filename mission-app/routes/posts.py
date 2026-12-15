@@ -1,33 +1,31 @@
+import io
 import os
 import uuid
-from flask import Blueprint, request, jsonify, session, current_app
-from werkzeug.utils import secure_filename
-from PIL import Image
+from flask import Blueprint, request, jsonify, current_app
+from PIL import Image, ImageOps
 from routes import login_required
 from models.post import (
-    create_post,
+    create_post_with_image,
+    has_post_for_mission,
+    count_user_posts_today,
     get_all_posts,
     get_post_by_id,
     delete_post,
     toggle_reaction,
-    has_reacted,
     get_posts_by_following,
-    save_uploaded_image,
 )
 from models.mission import get_mission_by_id
 from models.follow import get_following_ids
 
 posts_bp = Blueprint("posts", __name__, url_prefix="/posts")
 
-# 画像アップロードを許可する拡張子とMIMEタイプ
+# 画像展開爆弾（Decompression Bomb）対策: 最大 2,500万ピクセル（約 5000x5000）までに制限
+MAX_IMAGE_PIXELS = 25_000_000
+Image.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS
+
 ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "gif", "webp"}
-MIME_TYPES = {
-    "png": "image/png",
-    "jpg": "image/jpeg",
-    "jpeg": "image/jpeg",
-    "gif": "image/gif",
-    "webp": "image/webp",
-}
+MAX_COMMENT_LEN = 200
+DAILY_POST_LIMIT = 20
 
 
 def allowed_file(filename):
@@ -35,30 +33,16 @@ def allowed_file(filename):
     return "." in filename and filename.rsplit(".", 1)[1].lower() in ALLOWED_EXTENSIONS
 
 
-def is_valid_image(file_storage):
-    """ファイルが正当な画像フォーマットかPillowで検証する。"""
-    try:
-        img = Image.open(file_storage.stream)
-        img.verify()
-        file_storage.stream.seek(0)
-        return True
-    except Exception:
-        file_storage.stream.seek(0)
-        return False
-
-
 def process_image(file_storage, max_size: int = 1920) -> tuple[bytes, str, str]:
-    """画像を安全に処理して返す。
-    - EXIF情報（位置情報等）を完全除去
-    - ポリグロットファイル対策（再エンコードで元バイナリを破棄）
-    - 解像度の上限制限
+    """画像を安全に検証・無害化して返す。
+    - ピクセル総数上限検証（展開爆弾対策）
     - フォーマット検証（JPEG/PNG/GIF/WEBPのみ）
-
-    Returns:
-        (image_bytes, content_type, ext) のタプル
+    - EXIF向き補正後にEXIFメタデータ（位置情報等）を完全破棄
+    - 再エンコードで元バイナリ（ポリグロット要素）を破棄（アニメGIF/WebPは先頭フレーム静止画化）
+    - 保存拡張子・MIMEタイプはアップロード名ではなく検証済み実フォーマットから決定
     """
     ALLOWED_FORMATS = {"JPEG", "PNG", "GIF", "WEBP"}
-    FORMAT_TO_MIME  = {
+    FORMAT_TO_MIME = {
         "JPEG": "image/jpeg",
         "PNG":  "image/png",
         "GIF":  "image/gif",
@@ -75,26 +59,29 @@ def process_image(file_storage, max_size: int = 1920) -> tuple[bytes, str, str]:
     orig_format = img.format
 
     if orig_format not in ALLOWED_FORMATS:
-        raise ValueError(f"許可されていない画像フォーマットです: {orig_format}")
+        raise ValueError("Unsupported image format")
 
-    # EXIF の向き情報を反映してから EXIF ごと破棄する
+    if img.width <= 0 or img.height <= 0 or (img.width * img.height) > MAX_IMAGE_PIXELS:
+        raise ValueError("Image dimensions exceed maximum allowed pixels")
+
+    # アニメーション画像の場合は先頭フレームを静止画として安全に取り出す
+    if getattr(img, "is_animated", False):
+        img.seek(0)
+
     try:
-        from PIL import ImageOps
         img = ImageOps.exif_transpose(img)
     except Exception:
         pass
 
-    # 解像度制限（DoS対策）
     if img.width > max_size or img.height > max_size:
         img.thumbnail((max_size, max_size), Image.LANCZOS)
 
-    # RGBA 等 → RGB 変換（JPEG保存時に必要）
-    fmt = orig_format or "JPEG"
+    fmt = orig_format
     if fmt == "JPEG" and img.mode in ("RGBA", "LA", "P"):
         img = img.convert("RGB")
+    elif fmt in ("GIF", "PNG", "WEBP") and img.mode not in ("RGB", "RGBA", "L", "P"):
+        img = img.convert("RGBA")
 
-    # 新規画像として再エンコード（元のバイナリ・EXIFを完全破棄）
-    import io
     output = io.BytesIO()
     save_kwargs = {"format": fmt}
     if fmt == "JPEG":
@@ -103,17 +90,13 @@ def process_image(file_storage, max_size: int = 1920) -> tuple[bytes, str, str]:
     img.save(output, **save_kwargs)
     output.seek(0)
 
-    content_type = FORMAT_TO_MIME[fmt]
-    ext          = FORMAT_TO_EXT[fmt]
-    return output.read(), content_type, ext
+    return output.read(), FORMAT_TO_MIME[fmt], FORMAT_TO_EXT[fmt]
 
 
 @posts_bp.route("", methods=["GET"])
 def list_posts():
     """投稿一覧を返す（フィード画面用）。
-    クエリパラメータ:
-        filter=following のときはフォロー中のユーザーの投稿のみ返す。
-        省略時は全員の投稿を返す。
+    filter=following のときはフォロー中ユーザー＋自分の投稿のみ返す。
     """
     user_id, err = login_required()
     if err:
@@ -138,12 +121,7 @@ def list_posts():
 
 @posts_bp.route("", methods=["POST"])
 def create():
-    """達成投稿を作成する。
-    multipart/form-data で送信する：
-        mission_id: 対象ミッションのID（必須）
-        comment:    コメント（任意）
-        image:      画像ファイル（任意）
-    """
+    """達成投稿を作成する（1ミッションにつき1投稿、1日最大20件）。"""
     user_id, err = login_required()
     if err:
         return err
@@ -154,15 +132,26 @@ def create():
     if not mission_id:
         return jsonify({"error": "ミッションIDが必要です。"}), 400
 
-    # ミッションが自分のものか、かつ達成済みかを確認
+    if len(comment) > MAX_COMMENT_LEN:
+        return jsonify({"error": f"コメントは{MAX_COMMENT_LEN}文字以内にしてください。"}), 400
+
     mission = get_mission_by_id(mission_id, user_id)
     if mission is None:
         return jsonify({"error": "ミッションが見つかりません。"}), 404
     if not mission["is_completed"]:
         return jsonify({"error": "達成済みのミッションのみ共有できます。"}), 400
 
-    # 画像ファイルの処理
+    if has_post_for_mission(mission_id):
+        return jsonify({"error": "このミッションはすでに共有済みです。"}), 409
+
+    if count_user_posts_today(user_id) >= DAILY_POST_LIMIT:
+        return jsonify({"error": f"1日の投稿上限（{DAILY_POST_LIMIT}件）に達しました。"}), 429
+
     image_path = None
+    filename = None
+    content_type = None
+    image_bytes = None
+
     if "image" in request.files:
         file = request.files["image"]
         if file and file.filename:
@@ -170,28 +159,38 @@ def create():
                 return jsonify({"error": "不正な画像ファイルです。有効な画像（png, jpg, gif, webp）を指定してください。"}), 400
 
             try:
-                # EXIF除去・再エンコード・解像度制限を適用
                 image_bytes, content_type, ext = process_image(file)
-            except Exception as e:
-                return jsonify({"error": f"画像の処理に失敗しました: {str(e)}"}), 400
+            except (Image.DecompressionBombError, ValueError, Exception):
+                return jsonify({"error": "不正または破損した画像ファイルです。有効な画像を指定してください。"}), 400
 
-            filename = f"{uuid.uuid4().hex}.{ext}"
-
-            # DB にも永続保存（Render 無料プラン等でのディスク消去対策）
-            save_uploaded_image(filename, content_type, image_bytes)
-
-            # ローカルディスクにも保存（高速配信・ローカル開発用）
-            upload_dir = os.path.join(current_app.root_path, "static", "uploads")
-            os.makedirs(upload_dir, exist_ok=True)
-            with open(os.path.join(upload_dir, filename), "wb") as f:
-                f.write(image_bytes)
-
+            filename   = f"{uuid.uuid4().hex}.{ext}"
             image_path = f"uploads/{filename}"
 
-    post_id = create_post(user_id, mission_id, comment, image_path)
-    post    = get_post_by_id(post_id)
+    # 1. 先に DB (posts + uploaded_images) を単一トランザクションで確定保存（孤児データ防止）
+    post_id = create_post_with_image(
+        user_id=user_id,
+        mission_id=mission_id,
+        comment=comment,
+        image_path=image_path,
+        image_filename=filename,
+        image_content_type=content_type,
+        image_bytes=image_bytes,
+    )
 
-    return jsonify(dict(post)), 201
+    # 2. DB commit 成功後にのみローカルキャッシュ用ディスクへ書き出す
+    if filename and image_bytes is not None:
+        upload_dir = os.path.join(current_app.root_path, "static", "uploads")
+        os.makedirs(upload_dir, exist_ok=True)
+        try:
+            with open(os.path.join(upload_dir, filename), "wb") as f:
+                f.write(image_bytes)
+        except OSError:
+            pass
+
+    post = get_post_by_id(post_id)
+    post_dict = dict(post)
+    post_dict["reacted_by_me"] = False
+    return jsonify(post_dict), 201
 
 
 @posts_bp.route("/<int:post_id>/react", methods=["POST"])
@@ -226,10 +225,9 @@ def remove_post(post_id):
     if deleted_image_path is None:
         return jsonify({"error": "投稿の削除に失敗しました。"}), 404
 
-    # ディスク上の画像ファイルが存在する場合は削除する
     if deleted_image_path:
-        filename   = os.path.basename(deleted_image_path)
-        local_path = os.path.join(current_app.root_path, "static", "uploads", filename)
+        fname      = os.path.basename(deleted_image_path)
+        local_path = os.path.join(current_app.root_path, "static", "uploads", fname)
         if os.path.isfile(local_path):
             try:
                 os.remove(local_path)

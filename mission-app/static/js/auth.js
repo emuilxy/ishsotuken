@@ -19,7 +19,7 @@ function renderLogin() {
         </div>
         <div class="form-group">
           <label for="login-password">パスワード</label>
-          <input type="password" id="login-password" placeholder="6文字以上" />
+          <input type="password" id="login-password" placeholder="パスワードを入力" />
         </div>
         <div id="login-error" class="error-msg"></div>
         <button class="btn btn-primary mt-8" id="login-btn">ログイン</button>
@@ -92,16 +92,16 @@ function renderRegister() {
 
       <div class="card">
         <div class="form-group">
-          <label for="reg-username">ユーザー名</label>
-          <input type="text" id="reg-username" placeholder="表示名" />
+          <label for="reg-username">ユーザー名（30文字以内）</label>
+          <input type="text" id="reg-username" placeholder="表示名" maxlength="30" />
         </div>
         <div class="form-group">
           <label for="reg-email">メールアドレス</label>
-          <input type="email" id="reg-email" placeholder="example@mail.com" />
+          <input type="email" id="reg-email" placeholder="example@mail.com" maxlength="254" />
         </div>
         <div class="form-group">
-          <label for="reg-password">パスワード（6文字以上）</label>
-          <input type="password" id="reg-password" placeholder="6文字以上" />
+          <label for="reg-password">パスワード（8文字以上）</label>
+          <input type="password" id="reg-password" placeholder="8文字以上" minlength="8" maxlength="128" />
         </div>
         <div id="reg-error" class="error-msg"></div>
         <button class="btn btn-primary mt-8" id="reg-btn">登録する</button>
@@ -183,11 +183,13 @@ function renderProfile() {
 
       <button class="btn btn-outline" id="follow-manage-btn">👥 フォロー管理</button>
       <button class="btn btn-outline mt-16" id="logout-btn">ログアウト</button>
+      <button class="btn btn-danger mt-16" id="delete-account-btn" style="opacity:0.9;">退会（アカウント削除）</button>
     </div>
   `;
 
   document.getElementById("follow-manage-btn").addEventListener("click", () => navigate("follow"));
   document.getElementById("logout-btn").addEventListener("click", handleLogout);
+  document.getElementById("delete-account-btn").addEventListener("click", handleDeleteAccount);
   loadProfileStats();
 }
 
@@ -208,6 +210,24 @@ async function handleLogout() {
   showNav(false);
   showToast("ログアウトしました。");
   navigate("login");
+}
+
+async function handleDeleteAccount() {
+  const confirmed = await showConfirm(
+    "本当に退会しますか？",
+    "アカウント・目標・達成履歴・投稿・画像がすべて完全に削除されます。この操作は取り消せません。"
+  );
+  if (!confirmed) return;
+
+  const { ok, data } = await api("/auth/account", { method: "DELETE" });
+  if (ok) {
+    App.currentUser = null;
+    showNav(false);
+    showToast("退会が完了しました。ご利用ありがとうございました。", "success");
+    navigate("login");
+  } else {
+    showToast(data.error || "退会処理に失敗しました。", "error");
+  }
 }
 
 // ===== ユーティリティ =====

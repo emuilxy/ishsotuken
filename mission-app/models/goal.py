@@ -1,4 +1,5 @@
-from database import get_db, insert_returning_id
+import os
+from database import get_db, insert_returning_id, now_jst_str
 
 
 def create_goal(user_id, title, description=""):
@@ -6,12 +7,23 @@ def create_goal(user_id, title, description=""):
     conn = get_db()
     goal_id = insert_returning_id(
         conn,
-        "INSERT INTO goals (user_id, title, description) VALUES (?, ?, ?)",
-        (user_id, title, description),
+        "INSERT INTO goals (user_id, title, description, created_at) VALUES (?, ?, ?, ?)",
+        (user_id, title, description, now_jst_str()),
     )
     conn.commit()
     conn.close()
     return goal_id
+
+
+def count_active_goals(user_id) -> int:
+    """進行中（未アーカイブ）の目標件数を返す。"""
+    conn = get_db()
+    row = conn.execute(
+        "SELECT COUNT(*) AS cnt FROM goals WHERE user_id = ? AND is_archived = 0",
+        (user_id,),
+    ).fetchone()
+    conn.close()
+    return int(row["cnt"]) if row else 0
 
 
 def get_goals_by_user(user_id, include_archived=True):
@@ -69,11 +81,31 @@ def set_goal_archived(goal_id, user_id, is_archived):
 
 
 def delete_goal(goal_id, user_id):
-    """目標を削除する。ON DELETE CASCADEで関連ミッションも自動削除される。"""
+    """目標を削除し、CASCADE削除される関連投稿の画像も uploaded_images から確実に削除する。
+    ディスクからも削除できるよう画像ファイル名のリストを返す。
+    """
     conn = get_db()
-    conn.execute(
-        "DELETE FROM goals WHERE id = ? AND user_id = ?",
-        (goal_id, user_id),
-    )
-    conn.commit()
-    conn.close()
+    try:
+        rows = conn.execute(
+            """
+            SELECT p.image_path
+            FROM posts p
+            JOIN missions m ON p.mission_id = m.id
+            JOIN goals g ON m.goal_id = g.id
+            WHERE g.id = ? AND g.user_id = ? AND p.image_path IS NOT NULL
+            """,
+            (goal_id, user_id),
+        ).fetchall()
+        filenames = [os.path.basename(r["image_path"]) for r in rows if r["image_path"]]
+
+        for fname in filenames:
+            conn.execute("DELETE FROM uploaded_images WHERE filename = ?", (fname,))
+
+        conn.execute(
+            "DELETE FROM goals WHERE id = ? AND user_id = ?",
+            (goal_id, user_id),
+        )
+        conn.commit()
+        return filenames
+    finally:
+        conn.close()

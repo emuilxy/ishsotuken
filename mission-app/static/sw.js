@@ -7,7 +7,7 @@
  *   - API リクエスト (/auth, /goals, /missions, /posts) はキャッシュしない。
  */
 
-const CACHE_NAME = "steply-app-v8";
+const CACHE_NAME = "steply-app-v9";
 
 // インストール時にキャッシュするファイル（アプリシェル）
 const APP_SHELL = [
@@ -43,13 +43,14 @@ self.addEventListener("fetch", (event) => {
   const { request } = event;
   const url = new URL(request.url);
 
-  // API リクエストはキャッシュせずにネットワークへ
+  // API リクエストおよびユーザーアップロード画像はキャッシュせずにネットワークへ
   if (
     url.pathname.startsWith("/auth") ||
     url.pathname.startsWith("/goals") ||
     url.pathname.startsWith("/missions") ||
     url.pathname.startsWith("/posts") ||
-    url.pathname.startsWith("/follows")
+    url.pathname.startsWith("/follows") ||
+    url.pathname.startsWith("/static/uploads/")
   ) {
     return; // デフォルトのネットワークリクエストに任せる
   }

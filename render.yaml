@@ -11,8 +11,6 @@ services:
         value: 3.12.7
       - key: TZ
         value: Asia/Tokyo
-      - key: FLASK_ENV
-        value: production
       - key: APP_ENV
         value: production
       - key: SECRET_KEY

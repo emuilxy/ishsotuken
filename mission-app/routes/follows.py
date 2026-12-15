@@ -1,9 +1,9 @@
-from flask import Blueprint, request, jsonify, session
+from flask import Blueprint, request, jsonify
 from routes import login_required
+from models.user import get_user_by_id
 from models.follow import (
     follow_user,
     unfollow_user,
-    is_following,
     get_following_list,
     search_users,
 )
@@ -13,10 +13,7 @@ follows_bp = Blueprint("follows", __name__, url_prefix="/follows")
 
 @follows_bp.route("/search", methods=["GET"])
 def search():
-    """ユーザー名でユーザーを検索する。
-    クエリパラメータ:
-        q: 検索キーワード（ユーザー名の部分一致）
-    """
+    """ユーザー名でユーザーを検索する（ワイルドカード文字のみの検索を拒否・最大30文字）。"""
     user_id, err = login_required()
     if err:
         return err
@@ -25,15 +22,23 @@ def search():
     if not query:
         return jsonify([]), 200
 
+    if len(query) > 30:
+        return jsonify({"error": "検索キーワードは30文字以内にしてください。"}), 400
+
+    # ワイルドカード文字 (% / _ / \) のみでの全件列挙を防止
+    effective = query.replace("%", "").replace("_", "").replace("\\", "").strip()
+    if not effective:
+        return jsonify([]), 200
+
     users = search_users(query, user_id)
-    result = []
-    for u in users:
-        result.append({
+    result = [
+        {
             "id":           u["id"],
             "username":     u["username"],
             "is_following": bool(u["is_following"]),
-        })
-
+        }
+        for u in users
+    ]
     return jsonify(result), 200
 
 
@@ -47,6 +52,9 @@ def follow(target_id):
     if user_id == target_id:
         return jsonify({"error": "自分自身をフォローすることはできません。"}), 400
 
+    if get_user_by_id(target_id) is None:
+        return jsonify({"error": "対象ユーザーが見つかりません。"}), 404
+
     follow_user(user_id, target_id)
     count = len(get_following_list(user_id))
     return jsonify({"message": "フォローしました。", "following_count": count}), 200
@@ -58,6 +66,9 @@ def unfollow(target_id):
     user_id, err = login_required()
     if err:
         return err
+
+    if get_user_by_id(target_id) is None:
+        return jsonify({"error": "対象ユーザーが見つかりません。"}), 404
 
     unfollow_user(user_id, target_id)
     count = len(get_following_list(user_id))
