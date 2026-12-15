@@ -172,12 +172,12 @@ function renderProfile() {
 
       <div class="profile-stats" id="profile-stats">
         <div class="stat-card">
-          <div class="stat-value" id="stat-total">—</div>
-          <div class="stat-label">総達成数</div>
+          <div class="stat-value" id="stat-total" style="color:var(--color-green-text);">—</div>
+          <div class="stat-label" style="color:var(--color-green-text); font-weight:600;">総達成数</div>
         </div>
         <div class="stat-card">
-          <div class="stat-value" id="stat-streak">—</div>
-          <div class="stat-label">🔥 連続達成日数</div>
+          <div class="stat-value" id="stat-streak" style="color:var(--color-yellow-text);">—</div>
+          <div class="stat-label" style="color:var(--color-yellow-text); font-weight:600;">🔥 連続達成日数</div>
         </div>
       </div>
 

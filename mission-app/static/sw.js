@@ -7,7 +7,7 @@
  *   - API リクエスト (/auth, /goals, /missions, /posts) はキャッシュしない。
  */
 
-const CACHE_NAME = "steply-app-v9";
+const CACHE_NAME = "steply-app-v10";
 
 // インストール時にキャッシュするファイル（アプリシェル）
 const APP_SHELL = [

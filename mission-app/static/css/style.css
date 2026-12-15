@@ -6,18 +6,23 @@
 }
 
 :root {
-  --color-primary:    #6c63ff;
-  --color-primary-dk: #574fd6;
-  --color-accent:     #ff6584;
-  --color-bg:         #f5f5f5;
-  --color-surface:    #ffffff;
-  --color-text:       #333333;
-  --color-text-sub:   #777777;
-  --color-border:     #e0e0e0;
-  --color-success:    #4caf50;
-  --color-error:      #f44336;
-  --nav-height:       64px;
-  --radius:           12px;
+  --color-primary:      #e86f2c; /* ウォームオレンジ（メイン・見出し） */
+  --color-primary-dk:   #cc5818; /* ディープオレンジ（ホバー・強調） */
+  --color-accent:       #f0a500; /* 山吹・アンバーイエロー（アクセント） */
+  --color-yellow-text:  #b87300; /* 可読性の高い山吹イエロー文字色 */
+  --color-yellow-bg:    #fff8dc; /* やさしいクリームイエロー背景 */
+  --color-bg:           #fffaf2; /* あたたかいアイボリー背景 */
+  --color-surface:      #ffffff; /* カード背景 */
+  --color-surface-warm: #fff5e1; /* サブボックス用ウォームクリーム */
+  --color-text:         #4a3520; /* あたたかみのあるダークブラウン文字 */
+  --color-text-sub:     #8a6843; /* アンバーブラウンの補助文字 */
+  --color-border:       #eddcc4; /* ウォームベージュの境界線 */
+  --color-success:      #4c9a38; /* あたたかい若葉グリーン（達成） */
+  --color-green-text:   #357a28; /* リーフグリーン文字色 */
+  --color-green-bg:     #eef8e8; /* やさしい若葉グリーン背景 */
+  --color-error:        #d9482b; /* テラコッタレッド（警告・削除） */
+  --nav-height:         64px;
+  --radius:             12px;
 }
 
 html, body {
@@ -98,12 +103,14 @@ html, body {
   border-radius: var(--radius);
   padding: 16px;
   margin-bottom: 12px;
-  box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+  border: 1px solid rgba(237, 220, 196, 0.65);
+  box-shadow: 0 2px 6px rgba(180, 110, 40, 0.08);
 }
 
 .card-title {
   font-size: 1rem;
-  font-weight: 600;
+  font-weight: 700;
+  color: var(--color-primary-dk);
   margin-bottom: 6px;
 }
 
@@ -167,9 +174,9 @@ html, body {
 .form-group label {
   display: block;
   font-size: 0.85rem;
-  font-weight: 600;
+  font-weight: 700;
   margin-bottom: 6px;
-  color: var(--color-text-sub);
+  color: var(--color-yellow-text);
 }
 
 .form-group input,
@@ -208,18 +215,33 @@ html, body {
 
 .mission-card.completed {
   border-left-color: var(--color-success);
-  opacity: 0.75;
+  background: #fafdf7;
+  opacity: 0.88;
 }
 
 .mission-content {
   font-size: 1rem;
+  color: var(--color-text);
   margin-bottom: 10px;
 }
 
 .mission-goal-label {
-  font-size: 0.78rem;
-  color: var(--color-text-sub);
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--color-green-text);
   margin-bottom: 8px;
+}
+
+.easy-btn {
+  color: var(--color-green-text) !important;
+  border-color: var(--color-success) !important;
+  background: var(--color-green-bg) !important;
+}
+
+.edit-mission-btn {
+  color: var(--color-yellow-text) !important;
+  border-color: var(--color-accent) !important;
+  background: var(--color-yellow-bg) !important;
 }
 
 /* ===== 投稿カード ===== */
@@ -251,9 +273,10 @@ html, body {
 }
 
 .post-card .reaction-btn.reacted {
-  background: #fff0f3;
+  background: var(--color-yellow-bg);
   border-color: var(--color-accent);
-  color: var(--color-accent);
+  color: var(--color-yellow-text);
+  font-weight: 700;
 }
 
 /* ===== トースト通知 ===== */
@@ -262,7 +285,7 @@ html, body {
   bottom: calc(var(--nav-height) + 16px);
   left: 50%;
   transform: translateX(-50%);
-  background: #333;
+  background: #5c4023;
   color: #fff;
   padding: 10px 20px;
   border-radius: 20px;
@@ -428,7 +451,8 @@ input[type="file"] {
   padding: 10px;
   border: 1.5px dashed var(--color-border);
   border-radius: 8px;
-  background: #fafafa;
+  background: var(--color-surface-warm);
+  color: var(--color-text);
   font-size: 0.9rem;
   cursor: pointer;
 }
@@ -545,17 +569,17 @@ html {
 
 /* ===== ホーム画面 サマリー・進捗バー ===== */
 .home-summary {
-  background: linear-gradient(135deg, var(--color-primary), #8c84ff);
+  background: linear-gradient(135deg, var(--color-primary), var(--color-accent));
   color: #fff;
   border-radius: var(--radius);
   padding: 16px;
   margin-bottom: 16px;
-  box-shadow: 0 2px 8px rgba(108, 99, 255, 0.22);
+  box-shadow: 0 3px 10px rgba(232, 111, 44, 0.25);
 }
 
 .home-summary.all-done {
-  background: linear-gradient(135deg, var(--color-success), #66bb6a);
-  box-shadow: 0 2px 8px rgba(76, 175, 80, 0.25);
+  background: linear-gradient(135deg, var(--color-success), #7cb342);
+  box-shadow: 0 3px 10px rgba(76, 154, 56, 0.25);
 }
 
 .summary-top {
@@ -639,7 +663,7 @@ html {
 .inline-edit-box {
   margin-top: 8px;
   padding: 10px;
-  background: #f8f9fe;
+  background: var(--color-surface-warm);
   border-radius: 8px;
   border: 1px solid var(--color-border);
 }
@@ -653,21 +677,22 @@ html {
   font-size: 0.9rem;
   margin-bottom: 8px;
   background: #fff;
+  color: var(--color-text);
 }
 
 /* ===== 目標カード（アーカイブ表示） ===== */
 .goal-card.archived {
-  opacity: 0.72;
-  background: #fafafa;
-  border-left: 4px solid #bdbdbd;
+  opacity: 0.78;
+  background: #faf6ee;
+  border-left: 4px solid #c9b79c;
 }
 
 .badge-archived {
   display: inline-block;
   font-size: 0.72rem;
   font-weight: 600;
-  color: #616161;
-  background: #e0e0e0;
+  color: #7c6348;
+  background: #efe3cf;
   padding: 2px 8px;
   border-radius: 12px;
   margin-bottom: 4px;
@@ -682,17 +707,17 @@ html {
 }
 
 .calendar-nav-btn {
-  background: none;
+  background: var(--color-surface-warm);
   border: 1px solid var(--color-border);
   border-radius: 6px;
   padding: 4px 10px;
   font-size: 0.85rem;
   cursor: pointer;
-  color: var(--color-text);
+  color: var(--color-primary-dk);
 }
 
 .calendar-nav-btn:hover {
-  background: #f0f0f8;
+  background: var(--color-yellow-bg);
 }
 
 .calendar-weekdays,
@@ -706,7 +731,7 @@ html {
 .calendar-weekdays div {
   font-size: 0.72rem;
   font-weight: 700;
-  color: var(--color-text-sub);
+  color: var(--color-yellow-text);
   padding-bottom: 4px;
 }
 
@@ -719,7 +744,7 @@ html {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: #f6f6f9;
+  background: var(--color-surface-warm);
   color: var(--color-text);
   position: relative;
   user-select: none;
@@ -736,21 +761,21 @@ html {
 }
 
 .calendar-day.level-1 {
-  background: #dcedc8;
-  color: #2e7d32;
+  background: #fff0ad;
+  color: #8c5800;
   font-weight: 700;
   cursor: pointer;
 }
 
 .calendar-day.level-2 {
-  background: #a5d6a7;
-  color: #1b5e20;
+  background: #d9efb2;
+  color: var(--color-green-text);
   font-weight: 700;
   cursor: pointer;
 }
 
 .calendar-day.level-3 {
-  background: #66bb6a;
+  background: var(--color-success);
   color: #fff;
   font-weight: 700;
   cursor: pointer;

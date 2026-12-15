@@ -12,7 +12,7 @@ function renderHome() {
       <div class="page-header">
         <span class="page-title">🏠 今日のミッション</span>
       </div>
-      <div class="card-sub" style="margin-bottom:12px;">${today}</div>
+      <div class="card-sub" style="margin-bottom:12px; color:var(--color-yellow-text); font-weight:700;">${today}</div>
       <div id="home-summary"></div>
       <div id="missions-list"><div class="spinner"></div></div>
     </div>
@@ -99,7 +99,7 @@ function renderMissionCard(m) {
       <div id="mission-edit-area-${m.id}"></div>
       ${completed
         ? `<div style="display:flex; gap:8px; align-items:center;">
-             <span style="color:var(--color-success); font-weight:600;">✅ 達成済み</span>
+             <span style="color:var(--color-green-text); font-weight:700;">✅ 達成済み</span>
            </div>`
         : `<div>
              <button class="btn btn-primary complete-btn" data-id="${m.id}">

@@ -57,11 +57,11 @@ async function loadHistory() {
   // streakと達成件数のサマリーカード
   const summary = `
     <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
-      <div class="card" style="text-align:center; background:var(--color-primary); color:#fff; margin-bottom:0;">
+      <div class="card" style="text-align:center; background:var(--color-success); color:#fff; margin-bottom:0; border:none;">
         <div style="font-size:2rem; font-weight:800;">${missions.length}</div>
         <div style="font-size:0.85rem;">総達成数</div>
       </div>
-      <div class="card" style="text-align:center; background:var(--color-accent); color:#fff; margin-bottom:0;">
+      <div class="card" style="text-align:center; background:linear-gradient(135deg, var(--color-accent), var(--color-primary)); color:#fff; margin-bottom:0; border:none;">
         <div style="font-size:2rem; font-weight:800;">🔥 ${streak}</div>
         <div style="font-size:0.85rem;">連続達成日数</div>
       </div>
@@ -72,7 +72,7 @@ async function loadHistory() {
 
   // 日付ごとのリスト
   const items = Object.entries(grouped).map(([date, ms]) => `
-    <div id="history-date-${date}" class="card-title mt-16" style="color:var(--color-text-sub); font-size:0.9rem;">
+    <div id="history-date-${date}" class="card-title mt-16" style="color:var(--color-yellow-text); font-size:0.92rem; font-weight:700;">
       📅 ${date}（${ms.length}件）
     </div>
     ${ms.map((m) => `
@@ -80,11 +80,11 @@ async function loadHistory() {
         <div class="mission-goal-label">目標：${escapeHtml(m.goal_title)}</div>
         <div class="mission-content">${escapeHtml(m.content)}</div>
         <div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px;">
-          <div class="card-sub">
+          <div class="card-sub" style="color:var(--color-green-text); font-weight:600;">
             ✅ ${m.completed_at ? m.completed_at.slice(11, 16) + " に達成" : "達成済み"}
           </div>
           ${m.has_post
-            ? `<span class="card-sub" style="font-size:0.8rem;">🌟 共有済み</span>`
+            ? `<span class="card-sub" style="font-size:0.8rem; color:var(--color-yellow-text); font-weight:600;">🌟 共有済み</span>`
             : `<button class="btn btn-outline btn-sm history-share-btn" data-id="${m.id}">📤 共有</button>`
           }
         </div>

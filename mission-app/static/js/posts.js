@@ -93,7 +93,7 @@ function renderPostCard(p) {
         が「${escapeHtml(p.goal_title)}」のミッションを達成！
         <span style="float:right;">${formatDate(p.created_at)}</span>
       </div>
-      <div class="mission-content" style="background:#f9f9f9; padding:10px; border-radius:8px;">
+      <div class="mission-content" style="background:var(--color-green-bg); color:var(--color-green-text); font-weight:600; padding:10px; border-radius:8px;">
         ✅ ${escapeHtml(p.mission_content)}
       </div>
       ${imageHtml}
@@ -166,9 +166,9 @@ function renderPostForm(missionId, missionContent, backPage = "home") {
         <span class="page-title">📤 達成を共有</span>
       </div>
 
-      <div class="card" style="background:#f9f9f9;">
-        <div class="card-sub">達成したミッション</div>
-        <div class="mission-content" style="margin-top:4px;">✅ ${escapeHtml(missionContent)}</div>
+      <div class="card" style="background:var(--color-green-bg);">
+        <div class="card-sub" style="color:var(--color-green-text); font-weight:700;">達成したミッション</div>
+        <div class="mission-content" style="margin-top:4px; color:var(--color-green-text); font-weight:600;">✅ ${escapeHtml(missionContent)}</div>
       </div>
 
       <div class="card">
