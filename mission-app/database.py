@@ -214,6 +214,7 @@ def init_db():
             user_id     INTEGER   NOT NULL,
             title       TEXT      NOT NULL,
             description TEXT,
+            is_archived INTEGER   NOT NULL DEFAULT 0,
             created_at  {dt_type} DEFAULT {dt_default},
             FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
         )
@@ -284,6 +285,16 @@ def init_db():
             created_at   {dt_type} DEFAULT {dt_default}
         )
     """)
+
+    # 既存テーブルへの安全マイグレーション（is_archived カラム追加）
+    if IS_POSTGRES:
+        cursor.execute(
+            "ALTER TABLE goals ADD COLUMN IF NOT EXISTS is_archived INTEGER NOT NULL DEFAULT 0"
+        )
+    else:
+        existing_cols = {row["name"] for row in cursor.execute("PRAGMA table_info(goals)").fetchall()}
+        if "is_archived" not in existing_cols:
+            cursor.execute("ALTER TABLE goals ADD COLUMN is_archived INTEGER NOT NULL DEFAULT 0")
 
     # パフォーマンス改善用インデックス
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_missions_user_date ON missions(user_id, date)")

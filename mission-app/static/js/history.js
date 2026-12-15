@@ -1,8 +1,17 @@
 /**
- * history.js — 達成履歴画面（streak表示付き）
+ * history.js — 達成履歴画面（streak表示・達成カレンダー付き）
  */
 
+let historyMissionsCache = [];
+let historyDateCounts    = {};
+let calYear  = new Date().getFullYear();
+let calMonth = new Date().getMonth(); // 0-indexed (0 = 1月)
+
 function renderHistory() {
+  const now = new Date();
+  calYear  = now.getFullYear();
+  calMonth = now.getMonth();
+
   document.getElementById("app").innerHTML = `
     <div class="page">
       <div class="page-header">
@@ -38,25 +47,33 @@ async function loadHistory() {
     return;
   }
 
+  historyMissionsCache = missions;
+  const grouped = groupByDate(missions);
+  historyDateCounts = {};
+  Object.entries(grouped).forEach(([d, ms]) => {
+    historyDateCounts[d] = ms.length;
+  });
+
   // streakと達成件数のサマリーカード
   const summary = `
-    <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:8px;">
-      <div class="card" style="text-align:center; background:var(--color-primary); color:#fff;">
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
+      <div class="card" style="text-align:center; background:var(--color-primary); color:#fff; margin-bottom:0;">
         <div style="font-size:2rem; font-weight:800;">${missions.length}</div>
         <div style="font-size:0.85rem;">総達成数</div>
       </div>
-      <div class="card" style="text-align:center; background:var(--color-accent); color:#fff;">
+      <div class="card" style="text-align:center; background:var(--color-accent); color:#fff; margin-bottom:0;">
         <div style="font-size:2rem; font-weight:800;">🔥 ${streak}</div>
         <div style="font-size:0.85rem;">連続達成日数</div>
       </div>
     </div>`;
 
-  // 日付でグループ化
-  const grouped = groupByDate(missions);
+  // 月間達成カレンダー（コンテナ）
+  const calendarContainer = `<div class="card" id="history-calendar-card"></div>`;
 
+  // 日付ごとのリスト
   const items = Object.entries(grouped).map(([date, ms]) => `
-    <div class="card-title mt-16" style="color:var(--color-text-sub); font-size:0.9rem;">
-      📅 ${date}
+    <div id="history-date-${date}" class="card-title mt-16" style="color:var(--color-text-sub); font-size:0.9rem;">
+      📅 ${date}（${ms.length}件）
     </div>
     ${ms.map((m) => `
       <div class="card mission-card completed">
@@ -69,7 +86,95 @@ async function loadHistory() {
     `).join("")}
   `).join("");
 
-  listEl.innerHTML = summary + items;
+  listEl.innerHTML = summary + calendarContainer + items;
+  renderCalendarCard();
+}
+
+function renderCalendarCard() {
+  const calEl = document.getElementById("history-calendar-card");
+  if (!calEl) return;
+
+  const firstDay = new Date(calYear, calMonth, 1).getDay(); // 0(日)〜6(土)
+  const lastDate = new Date(calYear, calMonth + 1, 0).getDate();
+
+  const today = new Date();
+  const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+
+  let monthDoneDays = 0;
+  let cellsHtml = "";
+
+  // 月初までの空白セル
+  for (let i = 0; i < firstDay; i++) {
+    cellsHtml += `<div class="calendar-day empty"></div>`;
+  }
+
+  for (let d = 1; d <= lastDate; d++) {
+    const dateStr = `${calYear}-${String(calMonth + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    const count = historyDateCounts[dateStr] || 0;
+    if (count > 0) monthDoneDays++;
+
+    let levelClass = "";
+    let stampHtml  = `<span class="calendar-stamp" style="opacity:0;">·</span>`;
+    if (count === 1) {
+      levelClass = "level-1";
+      stampHtml  = `<span class="calendar-stamp">✅</span>`;
+    } else if (count === 2) {
+      levelClass = "level-2";
+      stampHtml  = `<span class="calendar-stamp">🌟2</span>`;
+    } else if (count >= 3) {
+      levelClass = "level-3";
+      stampHtml  = `<span class="calendar-stamp">🔥${count}</span>`;
+    }
+
+    const todayClass = dateStr === todayStr ? "is-today" : "";
+    const dataAttr   = count > 0 ? `data-date="${dateStr}" title="${dateStr}: ${count}件達成"` : "";
+
+    cellsHtml += `
+      <div class="calendar-day ${levelClass} ${todayClass}" ${dataAttr}>
+        <span>${d}</span>
+        ${stampHtml}
+      </div>
+    `;
+  }
+
+  calEl.innerHTML = `
+    <div class="calendar-header">
+      <button class="calendar-nav-btn" id="cal-prev-btn">◀</button>
+      <div style="text-align:center;">
+        <div style="font-weight:700; font-size:1rem;">📅 ${calYear}年 ${calMonth + 1}月</div>
+        <div class="card-sub" style="font-size:0.75rem;">今月の達成日数：${monthDoneDays}日</div>
+      </div>
+      <button class="calendar-nav-btn" id="cal-next-btn">▶</button>
+    </div>
+    <div class="calendar-weekdays">
+      <div>日</div><div>月</div><div>火</div><div>水</div><div>木</div><div>金</div><div>土</div>
+    </div>
+    <div class="calendar-grid">
+      ${cellsHtml}
+    </div>
+  `;
+
+  document.getElementById("cal-prev-btn").addEventListener("click", () => {
+    calMonth--;
+    if (calMonth < 0) { calMonth = 11; calYear--; }
+    renderCalendarCard();
+  });
+
+  document.getElementById("cal-next-btn").addEventListener("click", () => {
+    calMonth++;
+    if (calMonth > 11) { calMonth = 0; calYear++; }
+    renderCalendarCard();
+  });
+
+  // スタンプのある日付をタップしたら該当日の履歴へスクロール
+  calEl.querySelectorAll(".calendar-day[data-date]").forEach((cell) => {
+    cell.addEventListener("click", () => {
+      const target = document.getElementById(`history-date-${cell.dataset.date}`);
+      if (target) {
+        target.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    });
+  });
 }
 
 /**

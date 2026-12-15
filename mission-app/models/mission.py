@@ -18,7 +18,9 @@ def create_mission(goal_id, user_id, content, target_date=None):
 
 
 def get_today_missions(user_id):
-    """今日のミッションを全目標分まとめて取得する。"""
+    """今日のミッションを全目標分まとめて取得する。
+    アーカイブされた目標については未達成ミッションを非表示にし、達成済みのみ残す。
+    """
     today = today_jst().isoformat()
     conn = get_db()
     missions = conn.execute(
@@ -26,7 +28,7 @@ def get_today_missions(user_id):
         SELECT m.*, g.title AS goal_title
         FROM missions m
         JOIN goals g ON m.goal_id = g.id
-        WHERE m.user_id = ? AND m.date = ?
+        WHERE m.user_id = ? AND m.date = ? AND (g.is_archived = 0 OR m.is_completed = 1)
         ORDER BY m.id ASC
         """,
         (user_id, today),
@@ -74,6 +76,23 @@ def delete_mission(mission_id, user_id):
     deleted = cursor.rowcount > 0
     conn.close()
     return deleted
+
+
+def update_mission_content(mission_id, user_id, content):
+    """未達成のミッション文を手動編集で更新する。"""
+    conn = get_db()
+    cursor = conn.execute(
+        """
+        UPDATE missions
+        SET content = ?
+        WHERE id = ? AND user_id = ? AND is_completed = 0
+        """,
+        (content, mission_id, user_id),
+    )
+    conn.commit()
+    updated = cursor.rowcount > 0
+    conn.close()
+    return updated
 
 
 def get_completed_missions(user_id):

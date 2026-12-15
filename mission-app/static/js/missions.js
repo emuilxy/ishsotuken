@@ -96,18 +96,29 @@ function renderMissionCard(m) {
     <div class="card mission-card ${completed ? "completed" : ""}" id="mission-${m.id}">
       <div class="mission-goal-label">目標：${escapeHtml(m.goal_title)}</div>
       <div class="mission-content">${escapeHtml(m.content)}</div>
+      <div id="mission-edit-area-${m.id}"></div>
       ${completed
         ? `<div style="display:flex; gap:8px; align-items:center;">
              <span style="color:var(--color-success); font-weight:600;">✅ 達成済み</span>
            </div>`
-        : `<div style="display:flex; gap:8px; flex-wrap:wrap;">
-             <button class="btn btn-primary complete-btn" style="flex:1;" data-id="${m.id}">
+        : `<div>
+             <button class="btn btn-primary complete-btn" data-id="${m.id}">
                達成した！ 🎉
              </button>
-             <button class="btn btn-outline regenerate-btn" style="width:auto; padding:12px 14px; font-size:0.85rem;"
-               data-goal-id="${m.goal_id}" data-mission-id="${m.id}" title="ミッションを作り直す">
-               🔄
-             </button>
+             <div class="action-row">
+               <button class="btn btn-outline btn-sm easy-btn"
+                 data-goal-id="${m.goal_id}" data-mission-id="${m.id}" title="1〜5分でできる超簡単な案にする">
+                 🍃 簡単に
+               </button>
+               <button class="btn btn-outline btn-sm edit-mission-btn"
+                 data-mission-id="${m.id}" title="ミッション文を自分で書き換える">
+                 ✏️ 編集
+               </button>
+               <button class="btn btn-outline btn-sm regenerate-btn"
+                 data-goal-id="${m.goal_id}" data-mission-id="${m.id}" title="別のアクションを再生成" style="margin-left:auto;">
+                 🔄 別の案
+               </button>
+             </div>
            </div>`
       }
     </div>
@@ -121,12 +132,77 @@ function attachMissionEvents() {
     btn.addEventListener("click", () => handleComplete(Number(btn.dataset.id)));
   });
 
+  // もっと簡単にボタン
+  document.querySelectorAll(".easy-btn").forEach((btn) => {
+    btn.addEventListener("click", () =>
+      handleRegenerate(Number(btn.dataset.goalId), Number(btn.dataset.missionId), "easy")
+    );
+  });
+
+  // 編集ボタン
+  document.querySelectorAll(".edit-mission-btn").forEach((btn) => {
+    btn.addEventListener("click", () => openMissionEdit(Number(btn.dataset.missionId)));
+  });
+
   // 再生成ボタン
   document.querySelectorAll(".regenerate-btn").forEach((btn) => {
     btn.addEventListener("click", () =>
-      handleRegenerate(Number(btn.dataset.goalId), Number(btn.dataset.missionId))
+      handleRegenerate(Number(btn.dataset.goalId), Number(btn.dataset.missionId), "normal")
     );
   });
+}
+
+function openMissionEdit(missionId) {
+  const card = document.getElementById(`mission-${missionId}`);
+  const area = document.getElementById(`mission-edit-area-${missionId}`);
+  if (!card || !area) return;
+
+  if (area.innerHTML.trim() !== "") {
+    area.innerHTML = "";
+    return;
+  }
+
+  const currentContent = card.querySelector(".mission-content").textContent;
+  area.innerHTML = `
+    <div class="inline-edit-box">
+      <input type="text" id="edit-mission-input-${missionId}" value="${escapeHtml(currentContent)}" maxlength="100" placeholder="今日のアクションを入力..." />
+      <div style="display:flex; gap:8px;">
+        <button class="btn btn-primary btn-sm" id="save-mission-${missionId}">保存する</button>
+        <button class="btn btn-outline btn-sm" id="cancel-mission-${missionId}">キャンセル</button>
+      </div>
+    </div>
+  `;
+
+  document.getElementById(`save-mission-${missionId}`).addEventListener("click", () => handleSaveMissionEdit(missionId));
+  document.getElementById(`cancel-mission-${missionId}`).addEventListener("click", () => {
+    area.innerHTML = "";
+  });
+}
+
+async function handleSaveMissionEdit(missionId) {
+  const inputEl = document.getElementById(`edit-mission-input-${missionId}`);
+  const content = inputEl.value.trim();
+  if (!content) {
+    showToast("ミッション内容を入力してください。", "error");
+    return;
+  }
+
+  const { ok, data } = await api(`/missions/${missionId}`, {
+    method: "PUT",
+    body: JSON.stringify({ content }),
+  });
+
+  if (ok) {
+    showToast("ミッションを更新しました！", "success");
+    const card = document.getElementById(`mission-${missionId}`);
+    if (card) {
+      card.querySelector(".mission-content").textContent = data.content;
+    }
+    const area = document.getElementById(`mission-edit-area-${missionId}`);
+    if (area) area.innerHTML = "";
+  } else {
+    showToast(data.error || "更新に失敗しました。", "error");
+  }
 }
 
 async function handleComplete(missionId) {
@@ -150,18 +226,29 @@ async function handleComplete(missionId) {
   }
 }
 
-async function handleRegenerate(goalId, missionId) {
-  const btn = document.querySelector(`.regenerate-btn[data-mission-id="${missionId}"]`);
-  if (btn) { btn.disabled = true; btn.textContent = "⏳"; }
+async function handleRegenerate(goalId, missionId, difficulty = "normal") {
+  const regenBtn = document.querySelector(`.regenerate-btn[data-mission-id="${missionId}"]`);
+  const easyBtn  = document.querySelector(`.easy-btn[data-mission-id="${missionId}"]`);
+  if (regenBtn) regenBtn.disabled = true;
+  if (easyBtn)  easyBtn.disabled  = true;
+  if (difficulty === "easy" && easyBtn) {
+    easyBtn.textContent = "⏳ 調整中...";
+  } else if (regenBtn) {
+    regenBtn.textContent = "⏳ 生成中...";
+  }
 
-  const { ok, data } = await api(`/missions/${goalId}/regenerate`, { method: "POST" });
+  const { ok, data } = await api(`/missions/${goalId}/regenerate`, {
+    method: "POST",
+    body: JSON.stringify({ difficulty }),
+  });
 
   if (ok) {
-    showToast("ミッションを作り直しました！", "success");
+    showToast(data.message || "ミッションを作り直しました！", "success");
     // ホーム画面全体を再読み込みして新しいミッションを表示
     loadTodayMissions();
   } else {
     showToast(data.error || "再生成に失敗しました。", "error");
-    if (btn) { btn.disabled = false; btn.textContent = "🔄"; }
+    if (regenBtn) { regenBtn.disabled = false; regenBtn.textContent = "🔄 別の案"; }
+    if (easyBtn)  { easyBtn.disabled  = false; easyBtn.textContent  = "🍃 簡単に"; }
   }
 }

@@ -1,6 +1,13 @@
 from flask import Blueprint, request, jsonify, session
 from routes import login_required
-from models.goal import create_goal, get_goals_by_user, get_goal_by_id, delete_goal
+from models.goal import (
+    create_goal,
+    get_goals_by_user,
+    get_goal_by_id,
+    update_goal,
+    set_goal_archived,
+    delete_goal,
+)
 from models.mission import mission_exists_today, create_mission
 from ai_service import generate_mission
 
@@ -35,6 +42,10 @@ def add_goal():
 
     if not title:
         return jsonify({"error": "目標のタイトルを入力してください。"}), 400
+    if len(title) > 50:
+        return jsonify({"error": "目標タイトルは50文字以内にしてください。"}), 400
+    if len(description) > 200:
+        return jsonify({"error": "詳細は200文字以内にしてください。"}), 400
 
     goal_id = create_goal(user_id, title, description)
 
@@ -48,6 +59,61 @@ def add_goal():
         "mission_id": mission_id,
         "mission":    mission_content,
     }), 201
+
+
+@goals_bp.route("/<int:goal_id>", methods=["PUT"])
+def edit_goal(goal_id):
+    """目標のタイトル・詳細を更新する。"""
+    user_id, err = login_required()
+    if err:
+        return err
+
+    goal = get_goal_by_id(goal_id, user_id)
+    if goal is None:
+        return jsonify({"error": "目標が見つかりません。"}), 404
+
+    data = request.get_json(silent=True) or {}
+    title       = (data.get("title")       or "").strip()
+    description = (data.get("description") or "").strip()
+
+    if not title:
+        return jsonify({"error": "目標のタイトルを入力してください。"}), 400
+    if len(title) > 50:
+        return jsonify({"error": "目標タイトルは50文字以内にしてください。"}), 400
+    if len(description) > 200:
+        return jsonify({"error": "詳細は200文字以内にしてください。"}), 400
+
+    update_goal(goal_id, user_id, title, description)
+    return jsonify({
+        "message":     "目標を更新しました。",
+        "goal_id":     goal_id,
+        "title":       title,
+        "description": description,
+    }), 200
+
+
+@goals_bp.route("/<int:goal_id>/archive", methods=["POST"])
+def toggle_archive(goal_id):
+    """目標のアーカイブ（完了・休止）状態を切り替える。
+    リクエストボディに is_archived (bool / 0 or 1) を指定するか、省略時はトグルする。
+    """
+    user_id, err = login_required()
+    if err:
+        return err
+
+    goal = get_goal_by_id(goal_id, user_id)
+    if goal is None:
+        return jsonify({"error": "目標が見つかりません。"}), 404
+
+    data = request.get_json(silent=True) or {}
+    if "is_archived" in data:
+        new_state = 1 if data["is_archived"] else 0
+    else:
+        new_state = 0 if goal["is_archived"] else 1
+
+    set_goal_archived(goal_id, user_id, new_state)
+    msg = "目標をアーカイブしました。達成記録は履歴に残ります。" if new_state else "目標を再開しました！"
+    return jsonify({"message": msg, "is_archived": new_state}), 200
 
 
 @goals_bp.route("/<int:goal_id>", methods=["DELETE"])

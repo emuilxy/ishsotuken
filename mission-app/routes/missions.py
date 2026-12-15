@@ -7,6 +7,7 @@ from models.mission import (
     get_mission_by_id,
     complete_mission,
     delete_mission,
+    update_mission_content,
     get_completed_missions,
     get_streak,
     get_recent_missions_by_goal,
@@ -35,8 +36,8 @@ def today():
     today_missions = get_today_missions(user_id)
     existing_goal_ids = {m["goal_id"] for m in today_missions}
 
-    # ユーザーの全目標を取得し、今日分が未生成の目標があれば直近履歴を参照して自動生成
-    user_goals = get_goals_by_user(user_id)
+    # 進行中の目標のみ取得し、今日分が未生成の目標があれば直近履歴を参照して自動生成
+    user_goals = get_goals_by_user(user_id, include_archived=False)
     missing_goals = [g for g in user_goals if g["id"] not in existing_goal_ids]
     new_generated = False
 
@@ -138,6 +139,12 @@ def regenerate(goal_id):
     if regen_count >= _REGENERATE_LIMIT:
         return jsonify({"error": f"再生成は1日{_REGENERATE_LIMIT}回までです。明日また試してください。"}), 429
 
+    # リクエストから難易度指定を受け取る（"normal" または "easy"）
+    data = request.get_json(silent=True) or {}
+    difficulty = data.get("difficulty", "normal")
+    if difficulty not in ("normal", "easy"):
+        difficulty = "normal"
+
     # 重複回避のため削除前に直近履歴（却下する案も含む）を取得しておく
     recent = get_recent_missions_by_goal(goal_id, user_id, limit=5)
 
@@ -145,7 +152,12 @@ def regenerate(goal_id):
     if existing:
         delete_mission(existing["id"], user_id)
 
-    content    = generate_mission(goal["title"], goal["description"] or "", recent_missions=recent)
+    content    = generate_mission(
+        goal["title"],
+        goal["description"] or "",
+        recent_missions=recent,
+        difficulty=difficulty,
+    )
     mission_id = create_mission(goal_id, user_id, content)
 
     # 再生成カウントをセッションに記録
@@ -153,8 +165,32 @@ def regenerate(goal_id):
     session.modified   = True
 
     return jsonify({
-        "message":    "ミッションを再生成しました。",
+        "message":    "より簡単なミッションに変更しました！" if difficulty == "easy" else "ミッションを再生成しました。",
         "mission_id": mission_id,
         "content":    content,
         "regen_remaining": _REGENERATE_LIMIT - (regen_count + 1),
     }), 200
+
+
+@missions_bp.route("/<int:mission_id>", methods=["PUT"])
+def edit_mission(mission_id):
+    """未達成ミッションの内容を手動で編集する。"""
+    user_id, err = login_required()
+    if err:
+        return err
+
+    mission = get_mission_by_id(mission_id, user_id)
+    if mission is None:
+        return jsonify({"error": "ミッションが見つかりません。"}), 404
+    if mission["is_completed"]:
+        return jsonify({"error": "達成済みのミッションは編集できません。"}), 400
+
+    data = request.get_json(silent=True) or {}
+    content = (data.get("content") or "").strip()
+    if not content:
+        return jsonify({"error": "ミッション内容を入力してください。"}), 400
+    if len(content) > 100:
+        return jsonify({"error": "ミッションは100文字以内にしてください。"}), 400
+
+    update_mission_content(mission_id, user_id, content)
+    return jsonify({"message": "ミッションを更新しました。", "content": content}), 200
