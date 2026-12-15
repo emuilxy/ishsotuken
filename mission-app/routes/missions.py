@@ -1,3 +1,4 @@
+import threading
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeoutError
 from flask import Blueprint, jsonify, request
 from routes import login_required
@@ -24,6 +25,21 @@ missions_bp = Blueprint("missions", __name__, url_prefix="/missions")
 _REGENERATE_LIMIT = 3
 _DAILY_AI_GEN_LIMIT = 30
 
+# 同一ユーザーの複数タブ同時アクセスによるAI二重呼び出しを防ぐユーザー単位ロック
+_TODAY_LOCKS_GUARD = threading.Lock()
+_USER_TODAY_LOCKS: dict[int, threading.Lock] = {}
+
+
+def _get_user_today_lock(user_id: int) -> threading.Lock:
+    with _TODAY_LOCKS_GUARD:
+        if len(_USER_TODAY_LOCKS) > 2000:
+            _USER_TODAY_LOCKS.clear()
+        lock = _USER_TODAY_LOCKS.get(user_id)
+        if lock is None:
+            lock = threading.Lock()
+            _USER_TODAY_LOCKS[user_id] = lock
+        return lock
+
 
 @missions_bp.route("/today", methods=["GET"])
 def today():
@@ -34,67 +50,71 @@ def today():
     if err:
         return err
 
-    today_missions = get_today_missions(user_id)
-    existing_goal_ids = {m["goal_id"] for m in today_missions}
+    # トップレベルブラウザ遷移（外部リンク踏ませ等）では副作用（AI生成・INSERT）を起こさない
+    allow_auto_gen = request.headers.get("Sec-Fetch-Mode") != "navigate"
 
-    user_goals = get_goals_by_user(user_id, include_archived=False)
-    missing_goals = [g for g in user_goals if g["id"] not in existing_goal_ids]
-    new_generated = False
-
-    if missing_goals:
-        usage = get_ai_usage_today(user_id)
-        remaining_quota = max(0, _DAILY_AI_GEN_LIMIT - usage["gen_count"])
-
-        # メインスレッドで先に全履歴を取得してから DB 接続を一旦解放（idle in transaction 防止）
-        tasks = [
-            (dict(g), [dict(r) for r in get_recent_missions_by_goal(g["id"], user_id, limit=5)])
-            for g in missing_goals
-        ]
-        close_db()
-
-        ai_tasks = tasks[:remaining_quota]
-        fallback_tasks = tasks[remaining_quota:]
-
-        generated_pairs = []
-        if len(ai_tasks) == 1:
-            g, recent = ai_tasks[0]
-            generated_pairs.append(
-                (g, generate_mission(g["title"], g["description"] or "", recent_missions=recent))
-            )
-        elif len(ai_tasks) > 1:
-            # 複数目標がある場合は並列生成し、全体デッドライン超過時は wait=False で非拘束解放
-            executor = ThreadPoolExecutor(max_workers=min(4, len(ai_tasks)))
-            try:
-                futures = [
-                    (g, executor.submit(generate_mission, g["title"], g["description"] or "", recent))
-                    for g, recent in ai_tasks
-                ]
-                for g, fut in futures:
-                    try:
-                        content = fut.result(timeout=13.0)
-                    except (FuturesTimeoutError, Exception):
-                        content = f"「{g['title']}」に向けて、今日できることを1つ実行してみよう。"
-                    generated_pairs.append((g, content))
-            finally:
-                executor.shutdown(wait=False, cancel_futures=True)
-
-        for g, _ in fallback_tasks:
-            generated_pairs.append(
-                (g, f"「{g['title']}」に向けて、今日できることを1つ実行してみよう。")
-            )
-
-        ai_inserted = 0
-        for idx, (goal, content) in enumerate(generated_pairs):
-            if create_mission_if_absent(goal["id"], user_id, content):
-                new_generated = True
-                if idx < len(ai_tasks):
-                    ai_inserted += 1
-
-        if ai_inserted > 0:
-            increment_ai_gen_count(user_id, ai_inserted)
-
-    if new_generated:
+    with _get_user_today_lock(user_id):
         today_missions = get_today_missions(user_id)
+        existing_goal_ids = {m["goal_id"] for m in today_missions}
+
+        user_goals = get_goals_by_user(user_id, include_archived=False)
+        missing_goals = [g for g in user_goals if g["id"] not in existing_goal_ids] if allow_auto_gen else []
+        new_generated = False
+
+        if missing_goals:
+            usage = get_ai_usage_today(user_id)
+            remaining_quota = max(0, _DAILY_AI_GEN_LIMIT - usage["gen_count"])
+
+            # メインスレッドで先に全履歴を取得してから DB 接続を一旦解放（idle in transaction 防止）
+            tasks = [
+                (dict(g), [dict(r) for r in get_recent_missions_by_goal(g["id"], user_id, limit=5)])
+                for g in missing_goals
+            ]
+            close_db()
+
+            ai_tasks = tasks[:remaining_quota]
+            fallback_tasks = tasks[remaining_quota:]
+
+            generated_pairs = []
+            if len(ai_tasks) == 1:
+                g, recent = ai_tasks[0]
+                generated_pairs.append(
+                    (g, generate_mission(g["title"], g["description"] or "", recent_missions=recent))
+                )
+            elif len(ai_tasks) > 1:
+                # 複数目標がある場合は並列生成し、全体デッドライン超過時は wait=False で非拘束解放
+                executor = ThreadPoolExecutor(max_workers=min(4, len(ai_tasks)))
+                try:
+                    futures = [
+                        (g, executor.submit(generate_mission, g["title"], g["description"] or "", recent))
+                        for g, recent in ai_tasks
+                    ]
+                    for g, fut in futures:
+                        try:
+                            content = fut.result(timeout=13.0)
+                        except (FuturesTimeoutError, Exception):
+                            content = f"「{g['title']}」に向けて、今日できることを1つ実行してみよう。"
+                        generated_pairs.append((g, content))
+                finally:
+                    executor.shutdown(wait=False, cancel_futures=True)
+
+            for g, _ in fallback_tasks:
+                generated_pairs.append(
+                    (g, f"「{g['title']}」に向けて、今日できることを1つ実行してみよう。")
+                )
+
+            ai_inserted = 0
+            for idx, (goal, content) in enumerate(generated_pairs):
+                if create_mission_if_absent(goal["id"], user_id, content):
+                    new_generated = True
+                    if idx < len(ai_tasks):
+                        ai_inserted += 1
+
+            if ai_inserted > 0:
+                increment_ai_gen_count(user_id, ai_inserted)
+
+        if new_generated:
+            today_missions = get_today_missions(user_id)
 
     streak = get_streak(user_id)
     return jsonify({"missions": [dict(m) for m in today_missions], "streak": streak}), 200

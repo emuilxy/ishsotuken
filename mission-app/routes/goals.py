@@ -1,6 +1,7 @@
 import os
 from flask import Blueprint, request, jsonify, current_app
 from routes import login_required
+from database import close_db
 from models.goal import (
     create_goal,
     count_active_goals,
@@ -62,6 +63,7 @@ def add_goal():
         return jsonify({"error": "本日のAI生成上限に達しました。明日またお試しください。"}), 429
 
     goal_id = create_goal(user_id, title, description)
+    close_db()  # AI呼び出し前にDB接続を解放（idle in transaction 防止）
 
     mission_content = generate_mission(title, description)
     mission_id = create_mission(goal_id, user_id, mission_content)

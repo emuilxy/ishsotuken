@@ -96,13 +96,14 @@ def create_app():
         app.view_functions["posts.create"]
     )
 
-    # その他すべての変更系エンドポイントに基本レート制限（60回/分）を適用
+    # その他すべての変更系エンドポイントおよびAI自動生成を伴う /missions/today に基本レート制限（60回/分）を適用
     for endpoint in (
         "auth.logout",
         "auth.delete_account",
         "goals.edit_goal",
         "goals.toggle_archive",
         "goals.remove_goal",
+        "missions.today",
         "missions.complete",
         "missions.edit_mission",
         "posts.react",
@@ -120,11 +121,14 @@ def create_app():
 
     app.teardown_appcontext(close_db)
 
-    # CSRF対策：変更系APIに対する X-Requested-With カスタムヘッダ検証 ＋ Origin 整合検証
+    # CSRF・クロスサイト遷移対策：Sec-Fetch-Site / X-Requested-With / Origin 検証
     @app.before_request
     def csrf_check():
         if request.path.startswith("/static") or request.path in ("/", "/sw.js"):
             return None
+        # ブラウザのクロスサイトからのAPI呼び出し・トップレベルGET遷移を遮断
+        if request.headers.get("Sec-Fetch-Site") == "cross-site":
+            return jsonify({"error": "クロスサイトからのリクエストは許可されていません。"}), 403
         if request.method in ("GET", "HEAD", "OPTIONS"):
             return None
         if request.headers.get("X-Requested-With") != "XMLHttpRequest":

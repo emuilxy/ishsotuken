@@ -236,12 +236,12 @@ def init_db():
         )
     """)
 
-    # 共有投稿テーブル
+    # 共有投稿テーブル（1ミッションにつき1投稿制約）
     cursor.execute(f"""
         CREATE TABLE IF NOT EXISTS posts (
             id          {pk_type},
             user_id     INTEGER   NOT NULL,
-            mission_id  INTEGER   NOT NULL,
+            mission_id  INTEGER   NOT NULL UNIQUE,
             comment     TEXT,
             image_path  TEXT,
             created_at  {dt_type} DEFAULT {dt_default},
@@ -327,7 +327,13 @@ def init_db():
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_goals_user ON goals(user_id, is_archived)")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_posts_user ON posts(user_id)")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_posts_created_at ON posts(created_at DESC)")
-    cursor.execute("CREATE INDEX IF NOT EXISTS idx_posts_mission ON posts(mission_id)")
+    try:
+        cursor.execute("DROP INDEX IF EXISTS idx_posts_mission")
+        cursor.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_posts_mission_unique ON posts(mission_id)")
+    except INTEGRITY_ERRORS:
+        conn.rollback()
+        cursor = conn.cursor()
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_posts_mission ON posts(mission_id)")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_reactions_user ON reactions(user_id)")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_follows_following ON follows(following_id)")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_uploaded_images_post ON uploaded_images(post_id)")

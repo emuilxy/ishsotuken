@@ -1,4 +1,4 @@
-from database import get_db, insert_returning_id, now_jst_str, today_jst, IS_POSTGRES
+from database import get_db, insert_returning_id, now_jst_str, today_jst, IS_POSTGRES, INTEGRITY_ERRORS
 
 
 def has_post_for_mission(mission_id) -> bool:
@@ -22,6 +22,23 @@ def count_user_posts_today(user_id) -> int:
     ).fetchone()
     conn.close()
     return int(row["cnt"]) if row else 0
+
+
+def get_user_image_bytes_total(user_id) -> int:
+    """ユーザーがDB内に保存している画像の総バイト数を返す（総容量クォータ保護用）。"""
+    len_fn = "OCTET_LENGTH" if IS_POSTGRES else "LENGTH"
+    conn = get_db()
+    row = conn.execute(
+        f"""
+        SELECT COALESCE(SUM({len_fn}(ui.data)), 0) AS total_bytes
+        FROM uploaded_images ui
+        JOIN posts p ON ui.post_id = p.id
+        WHERE p.user_id = ?
+        """,
+        (user_id,),
+    ).fetchone()
+    conn.close()
+    return int(row["total_bytes"]) if row and row["total_bytes"] is not None else 0
 
 
 def create_post(user_id, mission_id, comment="", image_path=None):
@@ -56,6 +73,9 @@ def create_post_with_image(
             )
         conn.commit()
         return post_id
+    except INTEGRITY_ERRORS:
+        conn.rollback()
+        return None
     except Exception:
         conn.rollback()
         raise

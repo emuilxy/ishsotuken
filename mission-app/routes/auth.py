@@ -39,9 +39,16 @@ def _is_account_locked(email_key: str) -> bool:
 
 
 def _record_login_failure(email_key: str):
+    now = time.monotonic()
+    if len(_ACCOUNT_FAILURES) > 1000:
+        expired = [k for k, (_, until) in _ACCOUNT_FAILURES.items() if until and now >= until]
+        for k in expired:
+            _ACCOUNT_FAILURES.pop(k, None)
+        if len(_ACCOUNT_FAILURES) > 1000:
+            _ACCOUNT_FAILURES.clear()
     fails, _ = _ACCOUNT_FAILURES.get(email_key, (0, 0.0))
     fails += 1
-    locked_until = (time.monotonic() + _LOCKOUT_SECONDS) if fails >= _MAX_LOGIN_FAILURES else 0.0
+    locked_until = (now + _LOCKOUT_SECONDS) if fails >= _MAX_LOGIN_FAILURES else 0.0
     _ACCOUNT_FAILURES[email_key] = (fails, locked_until)
 
 

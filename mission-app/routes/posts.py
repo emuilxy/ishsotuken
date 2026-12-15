@@ -8,6 +8,7 @@ from models.post import (
     create_post_with_image,
     has_post_for_mission,
     count_user_posts_today,
+    get_user_image_bytes_total,
     get_all_posts,
     get_post_by_id,
     delete_post,
@@ -26,6 +27,7 @@ Image.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS
 ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "gif", "webp"}
 MAX_COMMENT_LEN = 200
 DAILY_POST_LIMIT = 20
+MAX_USER_IMAGE_STORAGE_BYTES = 50 * 1024 * 1024  # 1ユーザーあたり画像総保存上限 50MB
 
 
 def allowed_file(filename):
@@ -163,6 +165,9 @@ def create():
             except (Image.DecompressionBombError, ValueError, Exception):
                 return jsonify({"error": "不正または破損した画像ファイルです。有効な画像を指定してください。"}), 400
 
+            if get_user_image_bytes_total(user_id) + len(image_bytes) > MAX_USER_IMAGE_STORAGE_BYTES:
+                return jsonify({"error": "保存可能な画像総容量の上限（50MB）に達しました。過去の画像付き投稿を削除してください。"}), 413
+
             filename   = f"{uuid.uuid4().hex}.{ext}"
             image_path = f"uploads/{filename}"
 
@@ -176,6 +181,8 @@ def create():
         image_content_type=content_type,
         image_bytes=image_bytes,
     )
+    if post_id is None:
+        return jsonify({"error": "このミッションはすでに共有済みです。"}), 409
 
     # 2. DB commit 成功後にのみローカルキャッシュ用ディスクへ書き出す
     if filename and image_bytes is not None:
