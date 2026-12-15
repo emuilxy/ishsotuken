@@ -181,11 +181,13 @@ function renderPostForm(missionId, missionContent) {
         </div>
         <div id="post-error" class="error-msg"></div>
         <button class="btn btn-primary" id="post-btn">投稿する 🌟</button>
+        <button class="btn btn-outline mt-8" id="skip-share-btn">共有せずにホームへ戻る</button>
       </div>
     </div>
   `;
 
   document.getElementById("back-btn").addEventListener("click", () => navigate("home"));
+  document.getElementById("skip-share-btn").addEventListener("click", () => navigate("home"));
   document.getElementById("post-btn").addEventListener("click", () => handleCreatePost(missionId));
 
   // 画像選択時にプレビューを表示する

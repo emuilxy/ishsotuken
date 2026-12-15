@@ -150,30 +150,11 @@ async function handleComplete(missionId) {
     const streakMsg = data.streak > 1 ? ` 🔥 ${data.streak}日連続！` : "";
     showToast(`ミッション達成！🎉${streakMsg}`, "success");
 
-    // カードを達成済み状態に書き換える
     const card = document.getElementById(`mission-${missionId}`);
-    if (card) {
-      const content    = card.querySelector(".mission-content").textContent;
-      const goalLabel  = card.querySelector(".mission-goal-label").textContent.replace("目標：", "");
-      card.outerHTML   = renderMissionCard({
-        id: missionId,
-        goal_title:   goalLabel,
-        content,
-        is_completed: 1,
-      });
-      // 書き換え後に共有ボタンのイベントを再設定
-      const newShare = document.querySelector(`.share-btn[data-id="${missionId}"]`);
-      if (newShare) {
-        newShare.addEventListener("click", () => renderPostForm(missionId, content));
-      }
-    }
+    const content = card ? card.querySelector(".mission-content").textContent : "";
 
-    // 上部サマリー（今日の進捗と連続日数）をリアルタイム更新
-    const cards = Array.from(document.querySelectorAll("#missions-list .mission-card"));
-    const currentState = cards.map((el) => ({
-      is_completed: el.classList.contains("completed") ? 1 : 0,
-    }));
-    renderHomeSummary(currentState, data.streak || 0);
+    // 達成後そのまま共有画面へ遷移する（共有しない場合は「← 戻る」でホームに戻れる）
+    renderPostForm(missionId, content);
   } else {
     showToast(data.error || "達成記録に失敗しました。", "error");
     if (btn) { btn.disabled = false; btn.textContent = "達成した！ 🎉"; }
