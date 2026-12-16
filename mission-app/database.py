@@ -327,18 +327,22 @@ def init_db():
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_goals_user ON goals(user_id, is_archived)")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_posts_user ON posts(user_id)")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_posts_created_at ON posts(created_at DESC)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_reactions_user ON reactions(user_id)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_follows_following ON follows(following_id)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_uploaded_images_post ON uploaded_images(post_id)")
+    # ここまで作成した全テーブル・追加カラム・基本インデックスを先に確定コミットする
+    conn.commit()
+
+    # posts(mission_id) のユニークインデックス作成（既存DBに重複データがある場合は通常インデックスへフォールバック）
     try:
         cursor.execute("DROP INDEX IF EXISTS idx_posts_mission")
         cursor.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_posts_mission_unique ON posts(mission_id)")
+        conn.commit()
     except INTEGRITY_ERRORS:
         conn.rollback()
         cursor = conn.cursor()
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_posts_mission ON posts(mission_id)")
-    cursor.execute("CREATE INDEX IF NOT EXISTS idx_reactions_user ON reactions(user_id)")
-    cursor.execute("CREATE INDEX IF NOT EXISTS idx_follows_following ON follows(following_id)")
-    cursor.execute("CREATE INDEX IF NOT EXISTS idx_uploaded_images_post ON uploaded_images(post_id)")
-
-    conn.commit()
+        conn.commit()
     conn.close()
     db_kind = "PostgreSQL" if IS_POSTGRES else "SQLite"
     print(f"データベースの初期化が完了しました ({db_kind})。")

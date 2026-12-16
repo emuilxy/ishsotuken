@@ -1,6 +1,7 @@
 import os
 import re
 from datetime import timedelta
+from urllib.parse import urlparse
 from flask import Flask, send_from_directory, Response, abort, request, jsonify, session
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
@@ -30,12 +31,46 @@ def _is_production() -> bool:
     )
 
 
+def _client_ip() -> str:
+    """Cloudflare + Render 等の多段プロキシ環境でも実クライアントIPを取得する。"""
+    if _is_production():
+        cf_ip = (request.headers.get("CF-Connecting-IP") or "").strip()
+        if cf_ip:
+            return cf_ip
+        xff = (request.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
+        if xff:
+            return xff
+    return get_remote_address() or "127.0.0.1"
+
+
+def _is_same_origin(origin: str, is_prod: bool) -> bool:
+    """Cloudflare + Render 等の多段リバースプロキシ背後で内部スキームが http に見える場合でも、
+    Origin ヘッダのホスト名が自ホストと一致（かつ本番では https）であれば正当な同一オリジンと判定する。
+    """
+    try:
+        parsed = urlparse(origin)
+    except ValueError:
+        return False
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        return False
+    if is_prod and parsed.scheme != "https":
+        return False
+
+    req_host = (request.host or "").split(":")[0].strip().lower()
+    fwd_host = (request.headers.get("X-Forwarded-Host") or "").split(",")[0].split(":")[0].strip().lower()
+    allowed_hosts = {h for h in (req_host, fwd_host) if h}
+    if allowed_hosts & {"localhost", "127.0.0.1"}:
+        allowed_hosts |= {"localhost", "127.0.0.1"}
+
+    return parsed.hostname.lower() in allowed_hosts
+
+
 def _user_or_ip_key() -> str:
     """認証済みユーザーは user_id 単位、未認証時はクライアントIP単位でレート制限する。
     共有NAT環境（教室・企業ネットワーク）での誤ブロックを防止する。
     """
     uid = session.get("user_id")
-    return f"user:{uid}" if uid else f"ip:{get_remote_address()}"
+    return f"user:{uid}" if uid else f"ip:{_client_ip()}"
 
 
 limiter = Limiter(
@@ -77,12 +112,12 @@ def create_app():
     # Limiter 初期化とエンドポイント別レート制限
     limiter.init_app(app)
 
-    # 未認証系（総当たり・スパム登録防止）：IP単位
+    # 未認証系（総当たり・スパム登録防止）：実クライアントIP単位
     app.view_functions["auth.login"] = limiter.limit(
-        "10 per minute; 30 per hour", key_func=get_remote_address
+        "10 per minute; 30 per hour", key_func=_client_ip
     )(app.view_functions["auth.login"])
     app.view_functions["auth.register"] = limiter.limit(
-        "5 per minute; 20 per hour", key_func=get_remote_address
+        "5 per minute; 20 per hour", key_func=_client_ip
     )(app.view_functions["auth.register"])
 
     # AI生成・画像投稿系：認証ユーザー単位（user_id）
@@ -134,7 +169,7 @@ def create_app():
         if request.headers.get("X-Requested-With") != "XMLHttpRequest":
             return jsonify({"error": "不正なリクエストです。"}), 403
         origin = request.headers.get("Origin")
-        if origin and origin.rstrip("/") != request.host_url.rstrip("/"):
+        if origin and not _is_same_origin(origin, is_prod):
             return jsonify({"error": "不正なオリジンからのリクエストです。"}), 403
 
     # 共通JSONエラーハンドラ（HTMLレスポンスの混入・内部スタック漏えい防止）
