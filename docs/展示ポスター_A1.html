@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Steply 卒業研究展示ポスター (A1縦向き 594×841mm)</title>
+  <style>
+    /* ===== A1 縦向き (594mm × 841mm) 印刷・プレビュー共通定義 ===== */
+    @page {
+      size: 594mm 841mm;
+      margin: 0;
+    }
+
+    :root {
+      --orange:      #e86f2c;
+      --orange-dk:   #c85417;
+      --orange-bg:   #fff1e6;
+      --yellow:      #f0a500;
+      --yellow-txt:  #a86800;
+      --yellow-bg:   #fff8dc;
+      --green:       #4c9a38;
+      --green-dk:    #2f7320;
+      --green-bg:    #eef8e8;
+      --ivory:       #fffaf2;
+      --surface:     #ffffff;
+      --brown:       #4a3520;
+      --brown-sub:   #7d5f3f;
+      --border:      #ead7bd;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+
+    html, body {
+      background: #e6dfd5;
+      color: var(--brown);
+      font-family: "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", "Meiryo", sans-serif;
+      line-height: 1.48;
+    }
+
+    /* 画面プレビュー用ツールバー（印刷時は非表示） */
+    .screen-toolbar {
+      position: fixed;
+      top: 14px;
+      right: 18px;
+      z-index: 999;
+      display: flex;
+      gap: 10px;
+      background: rgba(74, 53, 32, 0.92);
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 999px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.22);
+      align-items: center;
+      font-size: 13px;
+    }
+
+    .toolbar-btn {
+      background: var(--orange);
+      color: #fff;
+      border: none;
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 13px;
+    }
+
+    .toolbar-btn.secondary {
+      background: var(--green);
+    }
+
+    .toolbar-btn:hover {
+      opacity: 0.92;
+    }
+
+    /* ポスター本体：基準解像度 1188px × 1682px (= 594mm × 841mm 比率 1:1.4158) */
+    .poster-wrap {
+      display: flex;
+      justify-content: center;
+      padding: 28px 16px 48px;
+    }
+
+    .poster {
+      width: 1188px;
+      height: 1682px;
+      background: var(--ivory);
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 14px 48px rgba(74, 53, 32, 0.22);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 36px 42px 34px;
+    }
+
+    /* 背景のやわらかい装飾円 */
+    .bg-deco-1 {
+      position: absolute;
+      top: -120px;
+      right: -120px;
+      width: 420px;
+      height: 420px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(240,165,0,0.16), transparent 70%);
+      pointer-events: none;
+    }
+    .bg-deco-2 {
+      position: absolute;
+      bottom: -140px;
+      left: -120px;
+      width: 460px;
+      height: 460px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(76,154,56,0.14), transparent 70%);
+      pointer-events: none;
+    }
+
+    /* ===== ヘッダー帯 ===== */
+    .header {
+      background: linear-gradient(135deg, #e86f2c 0%, #f09819 62%, #f4b400 100%);
+      color: #fff;
+      border-radius: 26px;
+      padding: 28px 36px 26px;
+      box-shadow: 0 8px 24px rgba(232, 111, 44, 0.24);
+      position: relative;
+      z-index: 1;
+    }
+
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .exhibition-badge {
+      display: inline-block;
+      background: rgba(255, 255, 255, 0.24);
+      border: 1.5px solid rgba(255, 255, 255, 0.55);
+      padding: 5px 16px;
+      border-radius: 999px;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+    }
+
+    .author-box {
+      background: rgba(255, 255, 255, 0.94);
+      color: var(--brown);
+      padding: 7px 20px;
+      border-radius: 999px;
+      font-size: 16px;
+      font-weight: 700;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    }
+
+    .title-row {
+      display: flex;
+      align-items: baseline;
+      gap: 18px;
+      flex-wrap: wrap;
+    }
+
+    .app-logo-title {
+      font-size: 64px;
+      font-weight: 900;
+      letter-spacing: 0.02em;
+      line-height: 1.08;
+      text-shadow: 0 3px 10px rgba(140, 55, 0, 0.22);
+    }
+
+    .app-kana {
+      font-size: 24px;
+      font-weight: 800;
+      opacity: 0.95;
+    }
+
+    .app-subtitle {
+      margin-top: 8px;
+      font-size: 25px;
+      font-weight: 800;
+      line-height: 1.35;
+      background: rgba(255, 255, 255, 0.16);
+      display: inline-block;
+      padding: 6px 16px;
+      border-radius: 12px;
+    }
+
+    /* ===== 上段：アプリ画面モックアップ（3画面ショーケース） ===== */
+    .showcase-band {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 22px;
+      padding: 18px 24px;
+      box-shadow: 0 4px 16px rgba(180, 110, 40, 0.08);
+      position: relative;
+      z-index: 1;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .sec-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background: var(--orange);
+      color: #fff;
+      font-weight: 900;
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+    .sec-num.green  { background: var(--green); }
+    .sec-num.yellow { background: var(--yellow); }
+
+    .sec-title {
+      font-size: 22px;
+      font-weight: 900;
+      color: var(--orange-dk);
+    }
+    .sec-title.green  { color: var(--green-dk); }
+    .sec-title.yellow { color: var(--yellow-txt); }
+
+    .phones-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+    }
+
+    .phone-frame {
+      background: var(--ivory);
+      border: 3px solid #d9c3a5;
+      border-radius: 22px;
+      padding: 12px 14px;
+      box-shadow: inset 0 0 0 2px #fff, 0 4px 12px rgba(74, 53, 32, 0.08);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .phone-caption {
+      text-align: center;
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--brown);
+      background: var(--yellow-bg);
+      border: 1px solid #f0d78c;
+      border-radius: 999px;
+      padding: 3px 10px;
+    }
+
+    .mock-topbar {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--orange);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .mock-banner {
+      background: linear-gradient(135deg, var(--orange), var(--yellow));
+      color: #fff;
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .mock-progress {
+      height: 6px;
+      background: rgba(255,255,255,0.35);
+      border-radius: 99px;
+      margin-top: 5px;
+      overflow: hidden;
+    }
+    .mock-progress > div {
+      width: 66%;
+      height: 100%;
+      background: #fff;
+    }
+
+    .mock-card {
+      background: #fff;
+      border-radius: 10px;
+      padding: 9px 10px;
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--orange);
+      font-size: 12.5px;
+    }
+
+    .mock-goal-lbl {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--green-dk);
+      margin-bottom: 3px;
+    }
+
+    .mock-btn-main {
+      margin-top: 6px;
+      background: var(--orange);
+      color: #fff;
+      text-align: center;
+      border-radius: 7px;
+      padding: 5px;
+      font-weight: 800;
+      font-size: 12px;
+    }
+
+    .mock-chip-row {
+      display: flex;
+      gap: 4px;
+      margin-top: 5px;
+    }
+
+    .mock-chip {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+    }
+    .mock-chip.green  { background: var(--green-bg);  color: var(--green-dk);  border-color: var(--green); }
+    .mock-chip.yellow { background: var(--yellow-bg); color: var(--yellow-txt); border-color: var(--yellow); }
+    .mock-chip.orange { background: var(--orange-bg); color: var(--orange-dk); border-color: var(--orange); margin-left: auto; }
+
+    /* ミニカレンダーモック */
+    .mini-cal-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .mini-stat {
+      border-radius: 8px;
+      padding: 6px;
+      text-align: center;
+      color: #fff;
+      font-weight: 800;
+      font-size: 12px;
+    }
+    .mini-cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 3px;
+      background: #fff;
+      padding: 7px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      text-align: center;
+      font-size: 10px;
+      font-weight: 700;
+    }
+    .mc-cell {
+      padding: 4px 0;
+      border-radius: 5px;
+      background: #fff5e1;
+    }
+    .mc-cell.l1 { background: #fff0ad; color: #8c5800; }
+    .mc-cell.l2 { background: #d9efb2; color: #2f7320; }
+    .mc-cell.l3 { background: #4c9a38; color: #fff; }
+
+    /* ===== 中段メイン 2カラムグリッド ===== */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 22px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .col-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 20px;
+      padding: 18px 22px;
+      box-shadow: 0 4px 14px rgba(180, 110, 40, 0.07);
+    }
+
+    /* 課題 → 解決ボックス */
+    .problem-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .prob-item {
+      background: #fff4ee;
+      border-left: 5px solid var(--orange);
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 14.5px;
+      font-weight: 700;
+    }
+
+    .arrow-divider {
+      text-align: center;
+      font-size: 16px;
+      font-weight: 900;
+      color: var(--green-dk);
+      margin: 4px 0;
+    }
+
+    .sol-box {
+      background: var(--green-bg);
+      border: 1.5px solid #b5dcab;
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--green-dk);
+    }
+
+    /* 主な機能 2×3 カード */
+    .features-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .feat-card {
+      background: var(--ivory);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+
+    .feat-title {
+      font-size: 14.5px;
+      font-weight: 900;
+      color: var(--orange-dk);
+      margin-bottom: 3px;
+    }
+    .feat-card:nth-child(2n) .feat-title { color: var(--green-dk); }
+    .feat-card:nth-child(3n) .feat-title { color: var(--yellow-txt); }
+
+    .feat-desc {
+      font-size: 12.8px;
+      color: var(--brown);
+      line-height: 1.42;
+    }
+
+    /* アーキテクチャ図 */
+    .arch-diagram {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--ivory);
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+    }
+
+    .arch-node {
+      flex: 1;
+      background: #fff;
+      border: 2px solid var(--orange);
+      border-radius: 11px;
+      padding: 9px 8px;
+      text-align: center;
+    }
+    .arch-node.server { border-color: var(--yellow); background: #fffdf5; }
+    .arch-node.ext    { border-color: var(--green);  background: #f7fcf4; }
+
+    .arch-node-title {
+      font-size: 13.5px;
+      font-weight: 900;
+      color: var(--orange-dk);
+      margin-bottom: 3px;
+    }
+    .arch-node.server .arch-node-title { color: var(--yellow-txt); }
+    .arch-node.ext    .arch-node-title { color: var(--green-dk); }
+
+    .arch-node-sub {
+      font-size: 11.5px;
+      color: var(--brown);
+      line-height: 1.35;
+    }
+
+    .arch-arrow {
+      font-size: 18px;
+      font-weight: 900;
+      color: var(--yellow-txt);
+      flex-shrink: 0;
+    }
+
+    .tech-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .tech-tag {
+      font-size: 12.5px;
+      font-weight: 800;
+      padding: 4px 11px;
+      border-radius: 999px;
+      background: var(--yellow-bg);
+      color: var(--yellow-txt);
+      border: 1px solid #eed07c;
+    }
+    .tech-tag.orange { background: var(--orange-bg); color: var(--orange-dk); border-color: #f2bfa0; }
+    .tech-tag.green  { background: var(--green-bg);  color: var(--green-dk);  border-color: #b7dfa9; }
+
+    /* 技術・セキュリティ工夫リスト */
+    .check-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .check-list li {
+      font-size: 13.5px;
+      line-height: 1.42;
+      padding-left: 22px;
+      position: relative;
+    }
+
+    .check-list li::before {
+      content: "✔";
+      position: absolute;
+      left: 0;
+      top: 0;
+      color: var(--green);
+      font-weight: 900;
+    }
+
+    .check-list strong {
+      color: var(--orange-dk);
+    }
+
+    /* ===== フッター（体験案内 ＆ QRコード貼付枠） ===== */
+    .footer-cta {
+      background: linear-gradient(135deg, #eef8e8 0%, #fff8dc 100%);
+      border: 2.5px solid var(--green);
+      border-radius: 22px;
+      padding: 16px 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .cta-text-area {
+      flex: 1;
+    }
+
+    .cta-headline {
+      font-size: 24px;
+      font-weight: 900;
+      color: var(--green-dk);
+      margin-bottom: 4px;
+    }
+
+    .cta-desc {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--brown);
+      margin-bottom: 6px;
+    }
+
+    .cta-url {
+      display: inline-block;
+      background: #fff;
+      border: 1.5px solid var(--border);
+      padding: 5px 14px;
+      border-radius: 10px;
+      font-family: monospace;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--orange-dk);
+    }
+
+    .qr-slot {
+      width: 132px;
+      height: 132px;
+      background: #fff;
+      border: 2.5px dashed var(--orange);
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 8px;
+      cursor: pointer;
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+
+    .qr-slot img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .qr-placeholder-txt {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--orange-dk);
+      line-height: 1.35;
+    }
+
+    [contenteditable="true"]:focus {
+      outline: 2px dashed var(--orange);
+      outline-offset: 3px;
+      border-radius: 4px;
+    }
+
+    /* 印刷時はツールバー・影・余白を消してA1フルサイズ出力 */
+    @media print {
+      html, body {
+        background: #fff;
+        width: 594mm;
+        height: 841mm;
+      }
+      .screen-toolbar {
+        display: none !important;
+      }
+      .poster-wrap {
+        padding: 0;
+        display: block;
+      }
+      .poster {
+        width: 594mm;
+        height: 841mm;
+        box-shadow: none;
+        padding: 18mm 20mm 16mm;
+      }
+      /* 印刷時は1mmあたりのスケーリングをA1実寸に合わせる */
+      .poster {
+        zoom: 1.8897;
+        width: 1188px;
+        height: 1682px;
+        padding: 36px 42px 34px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- プレビュー操作バー（印刷時は自動で非表示になります） -->
+  <div class="screen-toolbar">
+    <span>✏️ 文字をクリックして学校名・氏名・URLを直接編集できます ／ 右下のQR枠クリックでQR画像挿入可</span>
+    <button class="toolbar-btn secondary" onclick="document.getElementById('qr-input').click()">📱 QR画像を入れる</button>
+    <button class="toolbar-btn" onclick="window.print()">🖨️ A1 PDFとして印刷・保存</button>
+    <input type="file" id="qr-input" accept="image/*" style="display:none" />
+  </div>
+
+  <div class="poster-wrap">
+    <main class="poster">
+      <div class="bg-deco-1"></div>
+      <div class="bg-deco-2"></div>
+
+      <!-- ===== ヘッダー ===== -->
+      <header class="header">
+        <div class="header-top">
+          <span class="exhibition-badge" contenteditable="true">卒業研究 作品展示</span>
+          <div class="author-box" contenteditable="true">〇〇専門学校 〇〇学科 ｜ 氏名：〇〇 〇〇</div>
+        </div>
+        <div class="title-row">
+          <h1 class="app-logo-title" contenteditable="true">🎯 Steply</h1>
+          <span class="app-kana" contenteditable="true">― ステプリー ―</span>
+        </div>
+        <p class="app-subtitle" contenteditable="true">
+          AIが毎日の「小さな一歩」を提案する、スモールステップ習慣化支援Webアプリ
+        </p>
+      </header>
+
+      <!-- ===== アプリ3画面ビジュアルショーケース ===== -->
+      <section class="showcase-band">
+        <div class="section-head">
+          <span class="sec-num yellow">★</span>
+          <h2 class="sec-title yellow">アプリ画面イメージ（あたたかみのあるオレンジ・山吹・若葉グリーン配色）</h2>
+        </div>
+
+        <div class="phones-grid">
+          <!-- 画面1: ホーム -->
+          <div class="phone-frame">
+            <div class="phone-caption">① ホーム（日次AIミッション）</div>
+            <div class="mock-topbar">
+              <span>🏠 今日のミッション</span>
+              <span style="font-size:11px; color:var(--yellow-txt);">12月16日(水)</span>
+            </div>
+            <div class="mock-banner">
+              <div style="display:flex; justify-content:space-between;">
+                <span>🔥 5日連続達成中！</span>
+                <span>進捗 2 / 3 完了</span>
+              </div>
+              <div class="mock-progress"><div></div></div>
+            </div>
+            <div class="mock-card">
+              <div class="mock-goal-lbl">目標：TOEIC 700点を目指す</div>
+              <div style="font-weight:700;">公式問題集のリスニング音声を1問だけ聴く</div>
+              <div class="mock-btn-main">達成した！ 🎉</div>
+              <div class="mock-chip-row">
+                <span class="mock-chip green">🍃 簡単に</span>
+                <span class="mock-chip yellow">✏️ 編集</span>
+                <span class="mock-chip orange">🔄 別の案</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 画面2: カレンダー・履歴 -->
+          <div class="phone-frame">
+            <div class="phone-caption">② 達成カレンダー＆連続記録</div>
+            <div class="mock-topbar"><span>📋 達成履歴</span></div>
+            <div class="mini-cal-stats">
+              <div class="mini-stat" style="background:var(--green);">42<br><span style="font-size:10px;">総達成数</span></div>
+              <div class="mini-stat" style="background:linear-gradient(135deg,var(--yellow),var(--orange));">🔥 5<br><span style="font-size:10px;">連続日数</span></div>
+            </div>
+            <div class="mini-cal-grid">
+              <div style="color:var(--yellow-txt);">日</div><div style="color:var(--yellow-txt);">月</div><div style="color:var(--yellow-txt);">火</div><div style="color:var(--yellow-txt);">水</div><div style="color:var(--yellow-txt);">木</div><div style="color:var(--yellow-txt);">金</div><div style="color:var(--yellow-txt);">土</div>
+              <div class="mc-cell">1</div><div class="mc-cell l1">2 ✅</div><div class="mc-cell l2">3 🌟</div><div class="mc-cell">4</div><div class="mc-cell l1">5 ✅</div><div class="mc-cell l3">6 🔥</div><div class="mc-cell l2">7 🌟</div>
+              <div class="mc-cell">8</div><div class="mc-cell l1">9 ✅</div><div class="mc-cell">10</div><div class="mc-cell l1">11✅</div><div class="mc-cell l2">12🌟</div><div class="mc-cell l3">13🔥</div><div class="mc-cell l2">14🌟</div>
+            </div>
+          </div>
+
+          <!-- 画面3: みんな共有フィード -->
+          <div class="phone-frame">
+            <div class="phone-caption">③ みんなの達成共有フィード</div>
+            <div class="mock-topbar"><span>🌟 みんなの達成</span></div>
+            <div style="display:flex; gap:6px; font-size:11px; font-weight:800;">
+              <span style="flex:1; background:var(--orange); color:#fff; text-align:center; padding:4px; border-radius:6px;">全員</span>
+              <span style="flex:1; background:#fff; color:var(--brown-sub); text-align:center; padding:4px; border-radius:6px; border:1px solid var(--border);">フォロー中</span>
+            </div>
+            <div class="mock-card" style="border-left-color:var(--green);">
+              <div style="font-size:11px; color:var(--brown-sub); margin-bottom:4px;">
+                <strong style="color:var(--brown);">hanako</strong> が「毎朝読書」を達成！
+              </div>
+              <div style="background:var(--green-bg); color:var(--green-dk); font-weight:700; padding:6px 8px; border-radius:6px; font-size:11.5px;">
+                ✅ 気になっていた本の第1章を10分読む
+              </div>
+              <div style="margin-top:6px; font-size:11.5px;">朝から集中して読めました！📚</div>
+              <div style="margin-top:6px;">
+                <span class="mock-chip yellow">❤️ 8 いいね</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== 中段 2カラム（背景・機能 ／ 構成・技術的工夫） ===== -->
+      <section class="main-grid">
+        <!-- 左カラム -->
+        <div class="col-stack">
+          <div class="panel">
+            <div class="section-head">
+              <span class="sec-num">1</span>
+              <h2 class="sec-title">開発背景と解決アプローチ</h2>
+            </div>
+            <div class="problem-list" contenteditable="true">
+              <div class="prob-item">💦 「英語を話したい」「運動する」など目標が大きすぎて今日やることが決まらない</div>
+              <div class="prob-item">💦 最初から高い目標を課してしまい、忙しい日に途切れて三日坊主になる</div>
+            </div>
+            <div class="arrow-divider">▼ Steply による解決 ▼</div>
+            <div class="sol-box" contenteditable="true">
+              🌱 <strong>生成AI（Google Gemini）</strong>が大目標を「今日5〜30分でできる具体的な1アクション」へ毎日自動分解！<br>
+              🍃 疲れた日はワンタップで<strong>「1〜5分の超簡単モード」</strong>へ下げられ、「ゼロの日を作らない」継続を実現。
+            </div>
+          </div>
+
+          <div class="panel" style="flex:1;">
+            <div class="section-head">
+              <span class="sec-num green">2</span>
+              <h2 class="sec-title green">主な機能ハイライト</h2>
+            </div>
+            <div class="features-grid" contenteditable="true">
+              <div class="feat-card">
+                <div class="feat-title">🤖 日次AI自動生成</div>
+                <div class="feat-desc">ホームを開くだけで直近5件の履歴を参照し、重複のない新しい一歩を自動提案。</div>
+              </div>
+              <div class="feat-card">
+                <div class="feat-title">🍃 難易度調整＆手動編集</div>
+                <div class="feat-desc">1〜5分で終わる「簡単に」再提案や、自分の言葉でのインライン編集に対応。</div>
+              </div>
+              <div class="feat-card">
+                <div class="feat-title">📅 月間達成カレンダー</div>
+                <div class="feat-desc">達成数に応じた3段階ヒートマップ＆スタンプ表示と、日付タップ履歴ジャンプ。</div>
+              </div>
+              <div class="feat-card">
+                <div class="feat-title">📤 達成直後の即共有SNS</div>
+                <div class="feat-desc">達成ボタンからそのまま写真・コメント共有画面へ遷移。フォロー＆いいねで応援。</div>
+              </div>
+              <div class="feat-card">
+                <div class="feat-title">📦 履歴を守るアーカイブ</div>
+                <div class="feat-desc">過去の達成記録や投稿を消さずに、目標の一時休止・完了・再開が可能。</div>
+              </div>
+              <div class="feat-card">
+                <div class="feat-title">📱 スマホPWA対応</div>
+                <div class="feat-desc">ホーム画面にアイコン追加してネイティブアプリのように軽快に利用可能。</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右カラム -->
+        <div class="col-stack">
+          <div class="panel">
+            <div class="section-head">
+              <span class="sec-num yellow">3</span>
+              <h2 class="sec-title yellow">システム構成・技術スタック</h2>
+            </div>
+            <div class="arch-diagram">
+              <div class="arch-node">
+                <div class="arch-node-title">📱 クライアント</div>
+                <div class="arch-node-sub">スマホ / PC ブラウザ<br>Vanilla JS SPA<br>Service Worker (PWA)</div>
+              </div>
+              <div class="arch-arrow">⇄</div>
+              <div class="arch-node server">
+                <div class="arch-node-title">⚙️ Render (HTTPS)</div>
+                <div class="arch-node-sub">Gunicorn WSGI<br>Python / Flask API<br>Pillow / Flask-Limiter</div>
+              </div>
+              <div class="arch-arrow">⇄</div>
+              <div class="arch-node ext">
+                <div class="arch-node-title">☁️ 外部クラウド</div>
+                <div class="arch-node-sub">Google Gemini API<br>Neon PostgreSQL<br>(ローカル: SQLite)</div>
+              </div>
+            </div>
+            <div class="tech-tags">
+              <span class="tech-tag orange">Python 3.12 / Flask</span>
+              <span class="tech-tag orange">Gunicorn</span>
+              <span class="tech-tag">Vanilla JS (ES6+) / PWA</span>
+              <span class="tech-tag green">Google Gemini API</span>
+              <span class="tech-tag green">PostgreSQL (Neon) / SQLite</span>
+              <span class="tech-tag">Pillow / Flask-Limiter</span>
+              <span class="tech-tag orange">Render PaaS</span>
+            </div>
+          </div>
+
+          <div class="panel" style="flex:1;">
+            <div class="section-head">
+              <span class="sec-num">4</span>
+              <h2 class="sec-title">設計・セキュリティ・運用の工夫</h2>
+            </div>
+            <ul class="check-list" contenteditable="true">
+              <li><strong>プロンプトインジェクション＆安全性対策：</strong>システム指示（<code>system_instruction</code>）とユーザー入力・履歴を完全分離し、入出力の無害化フィルタを実装。</li>
+              <li><strong>AI応答遅延・課金保護：</strong>SDKの10秒HTTPタイムアウト＋高速モデル自動フォールバック＋DB永続クォータ（<code>ai_usage</code>）で安定稼働を保証。</li>
+              <li><strong>クラウド無料枠での画像永続化：</strong>PillowでEXIF位置情報除去・再エンコード後、DB（<code>uploaded_images</code>）へ永続保存しコンテナ再起動後も自動復元配信。</li>
+              <li><strong>Webセキュリティ多層防御：</strong>CSRF/Origin検証、厳格なCSPヘッダ、ユーザー単位レート制限、連続ログイン失敗ロック、N+1クエリ解消を徹底。</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== フッター（体験QRコード枠） ===== -->
+      <footer class="footer-cta">
+        <div class="cta-text-area">
+          <div class="cta-headline" contenteditable="true">📱 スマホ・PCから今すぐ Steply を体験できます！</div>
+          <div class="cta-desc" contenteditable="true">右のQRコードを読み取るか、下記URLにアクセスして「今日の小さな一歩」を作ってみてください。</div>
+          <div class="cta-url" contenteditable="true">https://steply-xxxx.onrender.com</div>
+        </div>
+        <div class="qr-slot" id="qr-slot" title="クリックしてQRコード画像を挿入">
+          <div class="qr-placeholder-txt" id="qr-placeholder">
+            【QRコード枠】<br>ここに公開URLの<br>QRコードを配置
+          </div>
+        </div>
+      </footer>
+    </main>
+  </div>
+
+  <script>
+    // QRコード枠またはツールバーボタンからローカルのQRコード画像を読み込んで埋め込める補助スクリプト
+    const qrInput = document.getElementById("qr-input");
+    const qrSlot  = document.getElementById("qr-slot");
+    qrSlot.addEventListener("click", () => qrInput.click());
+    qrInput.addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        qrSlot.innerHTML = "";
+        qrSlot.style.border = "2px solid var(--green)";
+        qrSlot.style.padding = "4px";
+        const img = document.createElement("img");
+        img.src = ev.target.result;
+        img.alt = "QRコード";
+        qrSlot.appendChild(img);
+      };
+      reader.readAsDataURL(file);
+    });
+  </script>
+</body>
+</html>
