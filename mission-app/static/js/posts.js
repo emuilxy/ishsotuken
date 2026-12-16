@@ -42,13 +42,32 @@ function renderFeed() {
   loadFeed();
 }
 
-async function loadFeed() {
+async function loadFeed(isRetry = false) {
   const listEl = document.getElementById("feed-list");
-  const url    = feedFilter === "following" ? "/posts?filter=following" : "/posts";
-  const { ok, data } = await api(url);
+  if (!listEl) return;
+  const url = feedFilter === "following" ? "/posts?filter=following" : "/posts";
+  let { ok, status, data } = await api(url);
+
+  // デプロイ切替やDBスリープ復帰による一時エラー時は1回だけ自動リトライする
+  if (!ok && !isRetry && (status === 0 || status >= 500)) {
+    await new Promise((r) => setTimeout(r, 900));
+    ({ ok, status, data } = await api(url));
+  }
 
   if (!ok) {
-    listEl.innerHTML = `<p class="error-msg">フィードの取得に失敗しました。</p>`;
+    const detail = (data && data.error) ? `（${escapeHtml(data.error)}）` : (status ? `（HTTP ${status}）` : "");
+    listEl.innerHTML = `
+      <div class="card text-center">
+        <p class="error-msg">フィードの取得に失敗しました。${detail}</p>
+        <button class="btn btn-outline btn-sm mt-8" id="retry-feed-btn">🔄 再読み込み</button>
+      </div>`;
+    const retryBtn = document.getElementById("retry-feed-btn");
+    if (retryBtn) {
+      retryBtn.addEventListener("click", () => {
+        listEl.innerHTML = `<div class="spinner"></div>`;
+        loadFeed(true);
+      });
+    }
     return;
   }
 

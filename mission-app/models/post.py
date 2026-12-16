@@ -91,7 +91,12 @@ def get_all_posts(current_user_id=None):
     posts = conn.execute(
         """
         SELECT
-            p.*,
+            p.id,
+            p.user_id,
+            p.mission_id,
+            p.comment,
+            p.image_path,
+            p.created_at,
             u.username,
             m.content   AS mission_content,
             g.title     AS goal_title,
@@ -115,7 +120,12 @@ def get_post_by_id(post_id):
     post = conn.execute(
         """
         SELECT
-            p.*,
+            p.id,
+            p.user_id,
+            p.mission_id,
+            p.comment,
+            p.image_path,
+            p.created_at,
             u.username,
             m.content AS mission_content,
             g.title   AS goal_title,
@@ -186,7 +196,12 @@ def get_posts_by_following(user_id, following_ids):
     posts = conn.execute(
         f"""
         SELECT
-            p.*,
+            p.id,
+            p.user_id,
+            p.mission_id,
+            p.comment,
+            p.image_path,
+            p.created_at,
             u.username,
             m.content   AS mission_content,
             g.title     AS goal_title,

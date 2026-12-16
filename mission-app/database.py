@@ -1,6 +1,8 @@
 import os
 import sqlite3
+import time
 from datetime import date, datetime
+from decimal import Decimal
 from zoneinfo import ZoneInfo
 from flask import g, has_app_context
 
@@ -53,6 +55,8 @@ def _normalize_row(row):
             normalized[k] = v.strftime("%Y-%m-%d %H:%M:%S")
         elif isinstance(v, date):
             normalized[k] = v.isoformat()
+        elif isinstance(v, Decimal):
+            normalized[k] = int(v) if v == int(v) else float(v)
         else:
             normalized[k] = v
     return normalized
@@ -132,11 +136,17 @@ class _RequestScopedConnection:
 
 
 def _create_raw_connection():
-    """生の DB 接続（SQLite または PostgreSQL ラッパー）を新規生成する。"""
+    """生の DB 接続（SQLite または PostgreSQL ラッパー）を新規生成する。
+    クラウド PostgreSQL（Neon 等）のスリープ復帰時の一時切断に備えて1回リトライを行う。
+    """
     if IS_POSTGRES:
         if psycopg is None:
             raise RuntimeError("PostgreSQL に接続するには psycopg パッケージが必要です。")
-        conn = psycopg.connect(DATABASE_URL, row_factory=dict_row, connect_timeout=15)
+        try:
+            conn = psycopg.connect(DATABASE_URL, row_factory=dict_row, connect_timeout=15)
+        except psycopg.OperationalError:
+            time.sleep(0.5)
+            conn = psycopg.connect(DATABASE_URL, row_factory=dict_row, connect_timeout=15)
         return _PostgresConnectionWrapper(conn)
 
     db_dir = os.path.dirname(os.path.abspath(DB_PATH))
