@@ -117,6 +117,7 @@ function navigate(page) {
     case "feed":     renderFeed();     break;
     case "profile":  renderProfile();  break;
     case "follow":   renderFollow();   break;
+    case "admin":    renderAdmin();    break;
     case "login":    renderLogin();    break;
     case "register": renderRegister(); break;
     default:         renderHome();
@@ -138,7 +139,11 @@ document.getElementById("bottom-nav").addEventListener("click", (e) => {
 async function initApp() {
   const { ok, data } = await api("/auth/me");
   if (ok && data.logged_in) {
-    App.currentUser = { user_id: data.user_id, username: data.username };
+    App.currentUser = {
+      user_id:  data.user_id,
+      username: data.username,
+      is_admin: Boolean(data.is_admin),
+    };
     showNav(true);
     navigate("home");
   } else {

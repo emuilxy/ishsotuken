@@ -9,6 +9,7 @@ from models.user import (
     get_user_by_id,
     verify_password,
     delete_user_account,
+    is_user_admin,
 )
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/auth")
@@ -91,12 +92,19 @@ def register():
         return jsonify({"error": "このメールアドレスはすでに使用されています。"}), 409
 
     # セッション固定化対策として既存セッションをクリアしてから新規発行
+    user = get_user_by_id(user_id)
+    is_admin = is_user_admin(user)
     session.clear()
     session.permanent   = True
     session["user_id"]  = user_id
     session["username"] = username
 
-    return jsonify({"message": "登録が完了しました。", "user_id": user_id, "username": username}), 201
+    return jsonify({
+        "message":  "登録が完了しました。",
+        "user_id":  user_id,
+        "username": username,
+        "is_admin": is_admin,
+    }), 201
 
 
 @auth_bp.route("/login", methods=["POST"])
@@ -121,12 +129,18 @@ def login():
     _ACCOUNT_FAILURES.pop(email, None)
 
     # セッション固定化対策
+    is_admin = is_user_admin(user)
     session.clear()
     session.permanent   = True
     session["user_id"]  = user["id"]
     session["username"] = user["username"]
 
-    return jsonify({"message": "ログインしました。", "user_id": user["id"], "username": user["username"]}), 200
+    return jsonify({
+        "message":  "ログインしました。",
+        "user_id":  user["id"],
+        "username": user["username"],
+        "is_admin": is_admin,
+    }), 200
 
 
 @auth_bp.route("/logout", methods=["POST"])
@@ -152,6 +166,7 @@ def me():
         "logged_in": True,
         "user_id":   user["id"],
         "username":  user["username"],
+        "is_admin":  is_user_admin(user),
     }), 200
 
 

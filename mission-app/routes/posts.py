@@ -6,6 +6,7 @@ from PIL import Image, ImageOps
 from routes import login_required
 from models.post import (
     create_post_with_image,
+    create_post_report,
     has_post_for_mission,
     count_user_posts_today,
     get_user_image_bytes_total,
@@ -242,3 +243,31 @@ def remove_post(post_id):
                 pass
 
     return jsonify({"message": "投稿を削除しました。"}), 200
+
+
+@posts_bp.route("/<int:post_id>/report", methods=["POST"])
+def report_post(post_id):
+    """不適切な投稿を運営管理者へ通報する。"""
+    user_id, err = login_required()
+    if err:
+        return err
+
+    post = get_post_by_id(post_id)
+    if post is None:
+        return jsonify({"error": "投稿が見つかりません。"}), 404
+
+    if post["user_id"] == user_id:
+        return jsonify({"error": "自分の投稿は通報できません。"}), 400
+
+    data = request.get_json(silent=True) or {}
+    reason = (data.get("reason") or "").strip()
+    if not reason:
+        return jsonify({"error": "通報理由を選択または入力してください。"}), 400
+    if len(reason) > 100:
+        return jsonify({"error": "通報理由は100文字以内にしてください。"}), 400
+
+    created = create_post_report(post_id, user_id, reason)
+    if not created:
+        return jsonify({"error": "この投稿はすでに通報済みです。"}), 409
+
+    return jsonify({"message": "運営管理者へ通報を送信しました。ご協力ありがとうございます。"}), 201

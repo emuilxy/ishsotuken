@@ -277,3 +277,66 @@ def delete_post(post_id, user_id):
         raise
     finally:
         conn.close()
+
+
+def admin_delete_post(post_id):
+    """管理者権限で任意の投稿を強制削除する。添付画像も uploaded_images から削除し、image_path を返す。"""
+    conn = get_db()
+    try:
+        row = conn.execute(
+            "SELECT id, image_path FROM posts WHERE id = ?",
+            (post_id,),
+        ).fetchone()
+        if row is None:
+            return None
+
+        image_path = row["image_path"]
+        if image_path:
+            filename = image_path.split("/")[-1]
+            conn.execute("DELETE FROM uploaded_images WHERE filename = ?", (filename,))
+
+        cursor = conn.execute("DELETE FROM posts WHERE id = ?", (post_id,))
+        if cursor.rowcount == 0:
+            conn.rollback()
+            return None
+
+        conn.commit()
+        return image_path or ""
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def create_post_report(post_id: int, reporter_id: int, reason: str) -> bool:
+    """投稿に対する通報を登録する。すでに同一ユーザーから未対応(open)の通報がある場合は False を返す。"""
+    now_str = now_jst_str()
+    conn = get_db()
+    try:
+        existing = conn.execute(
+            "SELECT id, status FROM post_reports WHERE post_id = ? AND reporter_id = ?",
+            (post_id, reporter_id),
+        ).fetchone()
+
+        if existing is not None:
+            if existing["status"] == "open":
+                return False
+            conn.execute(
+                "UPDATE post_reports SET reason = ?, status = 'open', created_at = ? WHERE id = ?",
+                (reason, now_str, existing["id"]),
+            )
+            conn.commit()
+            return True
+
+        conn.execute(
+            "INSERT INTO post_reports (post_id, reporter_id, reason, status, created_at) VALUES (?, ?, ?, 'open', ?)",
+            (post_id, reporter_id, reason, now_str),
+        )
+        conn.commit()
+        return True
+    except INTEGRITY_ERRORS:
+        conn.rollback()
+        return False
+    finally:
+        conn.close()

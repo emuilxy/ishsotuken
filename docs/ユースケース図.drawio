@@ -15,6 +15,10 @@
       <mxGeometry x="900" y="215" width="60" height="110" as="geometry" />
     </mxCell>
 
+    <mxCell id="actor_admin" value="&lt;b&gt;管理者&lt;/b&gt;&lt;br&gt;(運営モデレーター)" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=#ffe6cc;strokeColor=#d79b00;fontColor=#333333;" vertex="1" parent="1">
+      <mxGeometry x="900" y="745" width="60" height="110" as="geometry" />
+    </mxCell>
+
     <mxCell id="uc_auth" value="アカウント登録・ログイン・退会" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;fontColor=#333333;" vertex="1" parent="1">
       <mxGeometry x="220" y="70" width="245" height="45" as="geometry" />
     </mxCell>
@@ -55,7 +59,7 @@
       <mxGeometry x="220" y="635" width="245" height="45" as="geometry" />
     </mxCell>
 
-    <mxCell id="uc_react" value="投稿にリアクションする" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;fontColor=#333333;" vertex="1" parent="1">
+    <mxCell id="uc_react" value="投稿にリアクション・通報する" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;fontColor=#333333;" vertex="1" parent="1">
       <mxGeometry x="220" y="700" width="245" height="45" as="geometry" />
     </mxCell>
 
@@ -65,6 +69,10 @@
 
     <mxCell id="uc_follow" value="ユーザーを検索・フォローする" style="ellipse;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;fontColor=#333333;" vertex="1" parent="1">
       <mxGeometry x="550" y="680" width="255" height="50" as="geometry" />
+    </mxCell>
+
+    <mxCell id="uc_admin" value="&lt;b&gt;統計・通報審査・&lt;br&gt;投稿/ユーザー管理を行う&lt;/b&gt;" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=12;fontColor=#333333;" vertex="1" parent="1">
+      <mxGeometry x="550" y="765" width="255" height="60" as="geometry" />
     </mxCell>
 
     <mxCell id="e_u_auth" edge="1" parent="1" source="actor_user" target="uc_auth" style="endArrow=none;html=1;strokeColor=#4d4d4d;">
@@ -122,6 +130,10 @@
     </mxCell>
 
     <mxCell id="e_ai_gemini" edge="1" parent="1" source="uc_ai_gen" target="actor_gemini" style="endArrow=none;html=1;strokeColor=#7e57c2;strokeWidth=1.5;">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <mxCell id="e_admin_uc" edge="1" parent="1" source="actor_admin" target="uc_admin" style="endArrow=none;html=1;strokeColor=#d79b00;strokeWidth=1.5;">
       <mxGeometry relative="1" as="geometry" />
     </mxCell>
 

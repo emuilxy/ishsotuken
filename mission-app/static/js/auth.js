@@ -65,7 +65,11 @@ async function handleLogin() {
     });
 
     if (ok) {
-      App.currentUser = { user_id: data.user_id, username: data.username };
+      App.currentUser = {
+        user_id:  data.user_id,
+        username: data.username,
+        is_admin: Boolean(data.is_admin),
+      };
       showNav(true);
       showToast("ログインしました！", "success");
       navigate("home");
@@ -141,7 +145,11 @@ async function handleRegister() {
     });
 
     if (ok) {
-      App.currentUser = { user_id: data.user_id, username: data.username };
+      App.currentUser = {
+        user_id:  data.user_id,
+        username: data.username,
+        is_admin: Boolean(data.is_admin),
+      };
       showNav(true);
       showToast("登録が完了しました！", "success");
       navigate("home");
@@ -156,9 +164,16 @@ async function handleRegister() {
   }
 }
 
-// ===== プロフィール画面（ログアウトボタン含む） =====
+// ===== プロフィール画面（管理者ボタン・ログアウト・退会含む） =====
 function renderProfile() {
   const user = App.currentUser;
+  const adminBadgeHtml = user.is_admin
+    ? `<div style="margin-top:6px;"><span class="badge-admin">🛡️ 管理者アカウント</span></div>`
+    : "";
+  const adminBtnHtml = user.is_admin
+    ? `<button class="btn btn-primary" id="admin-panel-btn" style="margin-bottom:12px;">🛡️ 管理者ダッシュボードを開く</button>`
+    : "";
+
   document.getElementById("app").innerHTML = `
     <div class="page">
       <div class="page-header">
@@ -168,6 +183,7 @@ function renderProfile() {
       <div class="card text-center" style="margin-bottom:16px;">
         <div style="font-size:3rem; margin-bottom:8px;">👤</div>
         <div style="font-size:1.2rem; font-weight:700;">${escapeHtml(user.username)}</div>
+        ${adminBadgeHtml}
       </div>
 
       <div class="profile-stats" id="profile-stats">
@@ -181,12 +197,16 @@ function renderProfile() {
         </div>
       </div>
 
+      ${adminBtnHtml}
       <button class="btn btn-outline" id="follow-manage-btn">👥 フォロー管理</button>
       <button class="btn btn-outline mt-16" id="logout-btn">ログアウト</button>
       <button class="btn btn-danger mt-16" id="delete-account-btn" style="opacity:0.9;">退会（アカウント削除）</button>
     </div>
   `;
 
+  if (user.is_admin) {
+    document.getElementById("admin-panel-btn").addEventListener("click", () => navigate("admin"));
+  }
   document.getElementById("follow-manage-btn").addEventListener("click", () => navigate("follow"));
   document.getElementById("logout-btn").addEventListener("click", handleLogout);
   document.getElementById("delete-account-btn").addEventListener("click", handleDeleteAccount);

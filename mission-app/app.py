@@ -14,6 +14,7 @@ from routes.goals import goals_bp
 from routes.missions import missions_bp
 from routes.posts import posts_bp
 from routes.follows import follows_bp
+from routes.admin import admin_bp
 
 load_dotenv()
 
@@ -108,6 +109,7 @@ def create_app():
     app.register_blueprint(missions_bp)
     app.register_blueprint(posts_bp)
     app.register_blueprint(follows_bp)
+    app.register_blueprint(admin_bp)
 
     # Limiter 初期化とエンドポイント別レート制限
     limiter.init_app(app)
@@ -130,6 +132,9 @@ def create_app():
     app.view_functions["posts.create"] = limiter.limit("5 per minute; 30 per day")(
         app.view_functions["posts.create"]
     )
+    app.view_functions["posts.report_post"] = limiter.limit("10 per minute; 30 per day")(
+        app.view_functions["posts.report_post"]
+    )
 
     # その他すべての変更系エンドポイントおよびAI自動生成を伴う /missions/today に基本レート制限（60回/分）を適用
     for endpoint in (
@@ -145,6 +150,10 @@ def create_app():
         "posts.remove_post",
         "follows.follow",
         "follows.unfollow",
+        "admin.dismiss_reports",
+        "admin.force_delete_post",
+        "admin.toggle_user_admin",
+        "admin.force_delete_user",
     ):
         if endpoint in app.view_functions:
             app.view_functions[endpoint] = limiter.limit("60 per minute")(

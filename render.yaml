@@ -21,3 +21,5 @@ services:
         value: gemini-3.1-flash-lite
       - key: DATABASE_URL
         sync: false
+      - key: ADMIN_EMAILS
+        sync: false

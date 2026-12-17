@@ -785,3 +785,76 @@ html {
   font-size: 0.7rem;
   line-height: 1.1;
 }
+
+/* ===== 管理者ダッシュボード・通報バッジ ===== */
+.admin-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.admin-stat-box {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: 12px 10px;
+  text-align: center;
+  box-shadow: 0 2px 6px rgba(180, 110, 40, 0.06);
+}
+
+.admin-stat-box.has-alert {
+  background: #fff2ef;
+  border-color: var(--color-error);
+}
+
+.admin-stat-val {
+  font-size: 1.45rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.admin-stat-lbl {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-text-sub);
+  margin-top: 4px;
+}
+
+.badge-admin {
+  display: inline-block;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--color-green-text);
+  background: var(--color-green-bg);
+  border: 1px solid var(--color-success);
+  padding: 2px 9px;
+  border-radius: 999px;
+}
+
+.badge-report {
+  display: inline-block;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #fff;
+  background: var(--color-error);
+  padding: 2px 9px;
+  border-radius: 999px;
+}
+
+.report-reasons-box {
+  margin-top: 10px;
+  padding: 8px 10px;
+  background: #fff5f2;
+  border: 1px solid #f3c4b8;
+  border-radius: 8px;
+  font-size: 0.83rem;
+}
+
+.report-reason-item {
+  padding: 3px 0;
+  border-bottom: 1px dashed #eed1c9;
+}
+
+.report-reason-item:last-child {
+  border-bottom: none;
+}

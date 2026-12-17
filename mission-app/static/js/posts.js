@@ -89,8 +89,12 @@ async function loadFeed(isRetry = false) {
     btn.addEventListener("click", () => handleReact(Number(btn.dataset.id)));
   });
 
-  listEl.querySelectorAll(".post-delete-btn").forEach((btn) => {
+  listEl.querySelectorAll(".post-own-delete-btn").forEach((btn) => {
     btn.addEventListener("click", () => handleDeletePost(Number(btn.dataset.id)));
+  });
+
+  listEl.querySelectorAll(".post-report-btn").forEach((btn) => {
+    btn.addEventListener("click", () => openReportDialog(Number(btn.dataset.id)));
   });
 }
 
@@ -101,9 +105,9 @@ function renderPostCard(p) {
 
   const reactedClass = p.reacted_by_me ? "reacted" : "";
   const isMyPost = App.currentUser && p.user_id === App.currentUser.user_id;
-  const deleteBtnHtml = isMyPost
-    ? `<button class="post-delete-btn" data-id="${p.id}" title="投稿を削除">🗑️ 削除</button>`
-    : "";
+  const subActionHtml = isMyPost
+    ? `<button class="post-delete-btn post-own-delete-btn" data-id="${p.id}" title="投稿を削除">🗑️ 削除</button>`
+    : `<button class="post-delete-btn post-report-btn" data-id="${p.id}" title="不適切な投稿を通報">🚩 通報</button>`;
 
   return `
     <div class="card post-card" id="post-${p.id}">
@@ -121,10 +125,62 @@ function renderPostCard(p) {
         <button class="reaction-btn ${reactedClass}" data-id="${p.id}">
           ❤️ <span class="reaction-count">${p.reaction_count}</span>
         </button>
-        ${deleteBtnHtml}
+        ${subActionHtml}
       </div>
     </div>
   `;
+}
+
+function openReportDialog(postId) {
+  const overlay = document.createElement("div");
+  overlay.className = "dialog-overlay";
+  overlay.innerHTML = `
+    <div class="dialog-box">
+      <div class="dialog-title">🚩 投稿を通報する</div>
+      <div class="dialog-msg" style="margin-bottom:12px;">
+        不適切な画像・コメントを見つけた場合、運営管理者へ通知します。
+      </div>
+      <div class="form-group" style="margin-bottom:10px;">
+        <label for="report-reason-select">通報理由</label>
+        <select id="report-reason-select" style="width:100%; padding:10px; border:1.5px solid var(--color-border); border-radius:8px; background:var(--color-surface); color:var(--color-text); font-size:0.92rem;">
+          <option value="不適切な画像・表現">不適切な画像・表現</option>
+          <option value="スパム・宣伝">スパム・宣伝</option>
+          <option value="誹謗中傷・迷惑行為">誹謗中傷・迷惑行為</option>
+          <option value="個人情報・プライバシー侵害">個人情報・プライバシー侵害</option>
+          <option value="その他">その他</option>
+        </select>
+      </div>
+      <div class="form-group" style="margin-bottom:16px;">
+        <label for="report-reason-detail">補足（任意・60文字以内）</label>
+        <input type="text" id="report-reason-detail" maxlength="60" placeholder="詳細があれば入力..." />
+      </div>
+      <div class="dialog-actions">
+        <button class="btn btn-outline" id="report-cancel-btn">キャンセル</button>
+        <button class="btn btn-primary" id="report-submit-btn">通報する</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+
+  overlay.querySelector("#report-cancel-btn").addEventListener("click", () => overlay.remove());
+  overlay.querySelector("#report-submit-btn").addEventListener("click", async () => {
+    const category = overlay.querySelector("#report-reason-select").value;
+    const detail   = overlay.querySelector("#report-reason-detail").value.trim();
+    const reason   = detail ? `${category}（${detail}）` : category;
+    const submitBtn = overlay.querySelector("#report-submit-btn");
+    submitBtn.disabled = true;
+
+    const { ok, data } = await api(`/posts/${postId}/report`, {
+      method: "POST",
+      body: JSON.stringify({ reason }),
+    });
+    overlay.remove();
+    if (ok) {
+      showToast(data.message || "通報を送信しました。", "success");
+    } else {
+      showToast(data.error || "通報の送信に失敗しました。", "error");
+    }
+  });
 }
 
 async function handleDeletePost(postId) {

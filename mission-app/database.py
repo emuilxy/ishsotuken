@@ -213,6 +213,7 @@ def init_db():
             username      TEXT      NOT NULL,
             email         TEXT      NOT NULL UNIQUE,
             password_hash TEXT      NOT NULL,
+            is_admin      INTEGER   NOT NULL DEFAULT 0,
             created_at    {dt_type} DEFAULT {dt_default}
         )
     """)
@@ -311,8 +312,26 @@ def init_db():
         )
     """)
 
-    # 既存テーブルへの安全マイグレーション（is_archived, uploaded_images.post_id）
+    # 不適切投稿の通報テーブル
+    cursor.execute(f"""
+        CREATE TABLE IF NOT EXISTS post_reports (
+            id          {pk_type},
+            post_id     INTEGER   NOT NULL,
+            reporter_id INTEGER   NOT NULL,
+            reason      TEXT      NOT NULL,
+            status      TEXT      NOT NULL DEFAULT 'open',
+            created_at  {dt_type} DEFAULT {dt_default},
+            UNIQUE (post_id, reporter_id),
+            FOREIGN KEY (post_id)     REFERENCES posts(id) ON DELETE CASCADE,
+            FOREIGN KEY (reporter_id) REFERENCES users(id) ON DELETE CASCADE
+        )
+    """)
+
+    # 既存テーブルへの安全マイグレーション（users.is_admin, goals.is_archived, uploaded_images.post_id）
     if IS_POSTGRES:
+        cursor.execute(
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin INTEGER NOT NULL DEFAULT 0"
+        )
         cursor.execute(
             "ALTER TABLE goals ADD COLUMN IF NOT EXISTS is_archived INTEGER NOT NULL DEFAULT 0"
         )
@@ -320,6 +339,10 @@ def init_db():
             "ALTER TABLE uploaded_images ADD COLUMN IF NOT EXISTS post_id INTEGER REFERENCES posts(id) ON DELETE CASCADE"
         )
     else:
+        user_cols = {row["name"] for row in cursor.execute("PRAGMA table_info(users)").fetchall()}
+        if "is_admin" not in user_cols:
+            cursor.execute("ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0")
+
         goal_cols = {row["name"] for row in cursor.execute("PRAGMA table_info(goals)").fetchall()}
         if "is_archived" not in goal_cols:
             cursor.execute("ALTER TABLE goals ADD COLUMN is_archived INTEGER NOT NULL DEFAULT 0")
@@ -327,6 +350,12 @@ def init_db():
         img_cols = {row["name"] for row in cursor.execute("PRAGMA table_info(uploaded_images)").fetchall()}
         if "post_id" not in img_cols:
             cursor.execute("ALTER TABLE uploaded_images ADD COLUMN post_id INTEGER REFERENCES posts(id) ON DELETE CASCADE")
+
+    # 環境変数 ADMIN_EMAILS（カンマ区切り）に含まれる既存ユーザーへ管理者権限を自動反映
+    raw_admins = os.getenv("ADMIN_EMAILS") or ""
+    admin_emails = [e.strip().lower() for e in raw_admins.split(",") if e.strip()]
+    for admin_email in admin_emails:
+        cursor.execute("UPDATE users SET is_admin = 1 WHERE LOWER(email) = ?", (admin_email,))
 
     # 旧重複インデックスの整理とパフォーマンス・FK削除用インデックス作成
     cursor.execute("DROP INDEX IF EXISTS idx_reactions_post")
@@ -340,6 +369,8 @@ def init_db():
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_reactions_user ON reactions(user_id)")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_follows_following ON follows(following_id)")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_uploaded_images_post ON uploaded_images(post_id)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_post_reports_status ON post_reports(status, created_at DESC)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_post_reports_post ON post_reports(post_id)")
     # ここまで作成した全テーブル・追加カラム・基本インデックスを先に確定コミットする
     conn.commit()
 
