@@ -13,14 +13,12 @@ function renderFollow() {
       <!-- ユーザー検索 -->
       <div class="card">
         <div class="card-title">ユーザーを検索する</div>
-        <div style="display:flex; gap:8px; margin-top:8px;">
-          <input type="text" id="search-input" placeholder="ユーザー名を入力..." maxlength="30"
-            style="flex:1; padding:10px 12px; border:1.5px solid var(--color-border);
-                   border-radius:8px; font-size:1rem;" />
-          <button class="btn btn-primary" id="search-btn"
-            style="width:auto; padding:10px 16px;">検索</button>
+        <div class="follow-search-bar">
+          <input type="text" id="search-input" class="follow-search-input"
+            placeholder="ユーザー名を入力..." maxlength="30" />
+          <button type="button" class="btn btn-primary follow-search-submit" id="search-btn">検索</button>
         </div>
-        <div id="search-results" style="margin-top:12px;"></div>
+        <div id="search-results" class="follow-search-results"></div>
       </div>
 
       <!-- フォロー中一覧 -->
@@ -62,7 +60,12 @@ async function handleSearch() {
     return;
   }
 
-  resultEl.innerHTML = data.map((u) => renderUserRow(u, "search")).join("");
+  resultEl.innerHTML = `
+    <div class="follow-result-header">検索結果（${data.length}件）</div>
+    <div class="user-list">
+      ${data.map((u) => renderUserRow(u, "search")).join("")}
+    </div>
+  `;
   attachFollowEvents(resultEl);
 }
 
@@ -85,9 +88,13 @@ async function loadFollowing() {
   }
 
   // フォロー中一覧はすべて is_following=true
-  listEl.innerHTML = data.map((u) => renderUserRow(
-    { id: u.id, username: u.username, is_following: true }, "following"
-  )).join("");
+  listEl.innerHTML = `
+    <div class="user-list">
+      ${data.map((u) => renderUserRow(
+        { id: u.id, username: u.username, is_following: true }, "following"
+      )).join("")}
+    </div>
+  `;
   attachFollowEvents(listEl);
 }
 
@@ -97,15 +104,26 @@ async function loadFollowing() {
  * @param {string} context "search" or "following"
  */
 function renderUserRow(user, context) {
-  const btnClass = user.is_following ? "btn-danger follow-btn unfollow" : "btn-outline follow-btn";
-  const btnLabel = user.is_following ? "フォロー解除" : "フォローする";
+  const isFollowing = Boolean(user.is_following);
+  const btnClass = isFollowing
+    ? "btn follow-btn is-following"
+    : "btn follow-btn is-not-following";
+  const btnLabel = isFollowing ? "フォロー解除" : "＋ フォローする";
+  const statusBadge = (context === "search" && isFollowing)
+    ? `<span class="user-follow-badge">フォロー中</span>`
+    : "";
+
   return `
-    <div class="user-row" id="user-row-${user.id}" data-context="${context}">
+    <div class="user-row ${context === "following" ? "user-row-card" : "user-row-search"}"
+         id="user-row-${context}-${user.id}" data-context="${context}">
       <div class="user-info">
-        <span class="user-avatar">👤</span>
-        <span class="user-name">${escapeHtml(user.username)}</span>
+        <span class="user-avatar" aria-hidden="true">👤</span>
+        <div class="user-meta">
+          <span class="user-name">${escapeHtml(user.username)}</span>
+          ${statusBadge}
+        </div>
       </div>
-      <button class="${btnClass}" data-id="${user.id}" data-following="${user.is_following}">
+      <button type="button" class="${btnClass}" data-id="${user.id}" data-following="${isFollowing}">
         ${btnLabel}
       </button>
     </div>
@@ -120,7 +138,7 @@ function attachFollowEvents(container) {
 }
 
 async function handleToggleFollow(btn) {
-  const targetId   = Number(btn.dataset.id);
+  const targetId    = Number(btn.dataset.id);
   const isFollowing = btn.dataset.following === "true";
   btn.disabled = true;
 
@@ -134,14 +152,30 @@ async function handleToggleFollow(btn) {
     return;
   }
 
-  // ボタンの状態を切り替える
+  // 検索結果内に同じユーザーの行があれば状態・バッジを同期更新する
   const nowFollowing = !isFollowing;
-  btn.dataset.following = nowFollowing;
-  btn.textContent       = nowFollowing ? "フォロー解除" : "フォローする";
-  btn.className         = nowFollowing
-    ? "btn btn-danger follow-btn unfollow"
-    : "btn btn-outline follow-btn";
-  btn.disabled = false;
+  document.querySelectorAll(`.follow-btn[data-id="${targetId}"]`).forEach((targetBtn) => {
+    targetBtn.dataset.following = String(nowFollowing);
+    targetBtn.textContent       = nowFollowing ? "フォロー解除" : "＋ フォローする";
+    targetBtn.className         = nowFollowing
+      ? "btn follow-btn is-following"
+      : "btn follow-btn is-not-following";
+    targetBtn.disabled = false;
+
+    const row = targetBtn.closest(".user-row");
+    if (row && row.dataset.context === "search") {
+      const meta = row.querySelector(".user-meta");
+      const existingBadge = meta && meta.querySelector(".user-follow-badge");
+      if (nowFollowing && meta && !existingBadge) {
+        const badge = document.createElement("span");
+        badge.className = "user-follow-badge";
+        badge.textContent = "フォロー中";
+        meta.appendChild(badge);
+      } else if (!nowFollowing && existingBadge) {
+        existingBadge.remove();
+      }
+    }
+  });
 
   showToast(nowFollowing ? "フォローしました！" : "フォロー解除しました。", "success");
 
